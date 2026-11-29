@@ -1,6 +1,6 @@
 # TaskHive — Product & Design Specification
 
-**Date**: 2026-11-23 (exported 2026-11-27)
+**Date**: 2026-11-23 (exported 2026-11-29)
 **Status**: draft (living spec)
 **Owner**: Łukasz Kot (with Claude Code)
 **Jira**: PA-86 (epic), label `taskhive`
@@ -313,7 +313,8 @@ TaskHive is hosted on the portfolio platform, following the same pattern as the 
 - **Database:** Azure SQL serverless with EF Core. Every table carries the space ID, a last-changed timestamp and soft deletes, which offline sync needs.
 - **Clients:** a native Swift app for iPhone and a separate React web app. Each keeps its own offline store, and both use the same sync API.
 - **Attachments:** Azure Blob Storage, uploaded and downloaded through short-lived signed links.
-- **Push notifications:** sent directly through APNs (iPhone, token-auth key in Key Vault) and Web Push (VAPID), the same as meal-math. No Notification Hubs. Runtime and hosting: .NET 11 API and Jobs as container apps, images in GHCR, React web app on Azure Static Web Apps (Free).
+- **Push notifications:** sent directly through APNs (iPhone, token-auth key in Key Vault) and Web Push (VAPID), the same as meal-math. No Notification Hubs. Runtime and hosting: .NET 11 API as a single container app (a modular monolith), images in GHCR, React web app on Azure Static Web Apps (Free).
+- **Background work:** work due later (reminders, recurrence, period ends, expiries) is written to an outbox table with a publish-at time, in the same transaction as the change. It is then published to Azure Service Bus, and the API consumes the queue itself. The container app scales on HTTP traffic and on queue length, so it still scales to zero. While it is at zero, due messages wait until the next start; a reminder may arrive late at night or in the morning, which is acceptable.
 - **Compute:** one Azure Container Apps environment shared by all portfolio apps, provisioned in the `platform` repo (an ADR there records it). TaskHive's API is a container app that scales to zero replicas when idle, with no usage charge at zero ([Container Apps scaling](https://learn.microsoft.com/en-us/azure/container-apps/scale-app)). The first request after an idle period waits while a replica starts. Offline-first clients hide this: people keep working locally and sync catches up.
 - **Real-time channel:** Azure SignalR Service holds the live connections to clients, so the API can still scale to zero replicas. The Free tier allows 20 concurrent connections and 20,000 messages a day, with no SLA ([pricing](https://azure.microsoft.com/en-us/pricing/details/signalr-service/)). Move to Standard if those limits are reached.
 - **Backups:** Azure SQL's built-in automatic backups with point-in-time restore, kept for the default 7 days. Blob Storage soft delete covers deleted attachments.
@@ -337,6 +338,7 @@ Newest first. Each row is one change you asked for, with the sections it touched
 
 | Date | Decision | Sections affected |
 | --- | --- | --- |
+| 2026-11-29 | No separate Jobs app: the API is a single container app built as a modular monolith. Background work goes through an outbox with a publish-at time to Azure Service Bus, consumed by the API, which scales on HTTP and queue length. Delays while it is scaled to zero are accepted. | Integrations, sync and non-functional requirements |
 | 2026-11-27 | References to the apps this spec was researched from removed, so the spec stands on its own; the only one kept is the import integration. Source links, the Sources section and the research-only open questions removed; the sync-conflict question dropped as already decided. | All |
 | 2026-11-25 | Push goes directly through APNs and Web Push, not Notification Hubs, matching meal-math. .NET 11, GHCR and React on Static Web Apps (Free) recorded. Repo is public (MIT). Email provider still to decide. Backlog created in Jira project PA with label taskhive. | Integrations, sync and non-functional requirements |
 | 2026-11-23 | Habits get comment threads like tasks. Your AI assistant can log habits through MCP. Off Mode and vacation mode are one break. Habits in shared projects are visible to all members. | Domain model, Core features (Habits), Collaboration, Open questions |
