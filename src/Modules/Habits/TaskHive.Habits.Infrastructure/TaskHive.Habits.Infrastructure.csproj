@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="../TaskHive.Habits.Application/TaskHive.Habits.Application.csproj" />
+  </ItemGroup>
+
+</Project>
