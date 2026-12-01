@@ -1,7 +1,7 @@
 # ADR-0002: Runtime and hosting: Container Apps API, free-tier SQL, SignalR, Blob, direct push
 
 **Date**: 2026-12-01
-**Status**: proposed
+**Status**: accepted
 **Deciders**: Łukasz Kot (with Claude Code)
 **Jira**: PA-99
 
