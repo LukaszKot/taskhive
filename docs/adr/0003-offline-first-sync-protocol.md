@@ -1,7 +1,7 @@
 # ADR-0003: Offline-first sync protocol: pull/push, last write wins per field, SignalR notifications
 
 **Date**: 2026-12-03
-**Status**: proposed
+**Status**: accepted
 **Deciders**: Łukasz Kot (with Claude Code)
 **Jira**: PA-100
 
