@@ -1,6 +1,6 @@
 # TaskHive — Product & Design Specification
 
-**Date**: 2026-11-23 (exported 2026-11-29)
+**Date**: 2026-11-23 (exported 2026-12-03)
 **Status**: draft (living spec)
 **Owner**: Łukasz Kot (with Claude Code)
 **Jira**: PA-86 (epic), label `taskhive`
@@ -282,12 +282,12 @@ TaskHive has two clients, web and iOS, that sync through one backend. Only the i
 
 ### Sync and offline
 
-- **Offline-first:** both clients read and write a local database and keep working fully without a connection. Changes made offline sync when the connection returns. If one field was changed in two places, the last change wins. Comments and habit logs are only ever added, so they never conflict.
+- **Offline-first:** both clients read and write a local database and keep working fully without a connection. Changes made offline sync when the connection returns. If one field was changed in two places, the last change wins. Adding a comment or a habit log never conflicts. Editing one is merged per field like any other change, and a delete always wins.
 - **Real-time sync:** while online, changes from other clients, other users and agents appear immediately, pushed by the backend. No manual refresh.
 - **Backend:** holds the master copy of all data and passes changes between clients.
 - **One API:** the web app, the iOS app and agents all use the same REST API, and MCP is a layer over it. Permissions are checked once, in the API.
 - **Agents** work online only, through the backend.
-- **Reference:** WatermelonDB is an open-source offline-first database for React and React Native that syncs with a backend. The React web app can use it. The Swift app needs its own local store, for example SwiftData or SQLite, speaking the same sync protocol.
+- **Local stores:** the React web app uses Dexie.js on IndexedDB and the Swift app uses SQLite. Both speak the same sync protocol (ADR-0003 in the repo).
 
 ### Non-functional requirements
 
@@ -310,7 +310,7 @@ TaskHive is hosted on the portfolio platform, following the same pattern as the 
 
 **Architecture decisions:**
 
-- **Database:** Azure SQL serverless with EF Core. Every table carries the space ID, a last-changed timestamp and soft deletes, which offline sync needs.
+- **Database:** Azure SQL serverless with EF Core. Every table carries the space ID, a change sequence, per-field change timestamps and soft deletes, which offline sync needs.
 - **Clients:** a native Swift app for iPhone and a separate React web app. Each keeps its own offline store, and both use the same sync API.
 - **Attachments:** Azure Blob Storage, uploaded and downloaded through short-lived signed links.
 - **Push notifications:** sent directly through APNs (iPhone, token-auth key in Key Vault) and Web Push (VAPID), the same as meal-math. No Notification Hubs. Runtime and hosting: .NET 11 API as a single container app (a modular monolith), images in GHCR, React web app on Azure Static Web Apps (Free).
@@ -338,6 +338,7 @@ Newest first. Each row is one change you asked for, with the sections it touched
 
 | Date | Decision | Sections affected |
 | --- | --- | --- |
+| 2026-12-03 | Sync protocol decided (ADR-0003, PA-100): pull/push with last change wins per field, timed by the client's edit. Adding comments and habit logs never conflicts, edits merge per field, and deletes always win. The web app stores data with Dexie.js on IndexedDB instead of WatermelonDB; the iPhone app uses SQLite. | Integrations, sync and non-functional requirements |
 | 2026-11-29 | No separate Jobs app: the API is a single container app built as a modular monolith. Background work goes through an outbox with a publish-at time to Azure Service Bus, consumed by the API, which scales on HTTP and queue length. Delays while it is scaled to zero are accepted. | Integrations, sync and non-functional requirements |
 | 2026-11-27 | References to the apps this spec was researched from removed, so the spec stands on its own; the only one kept is the import integration. Source links, the Sources section and the research-only open questions removed; the sync-conflict question dropped as already decided. | All |
 | 2026-11-25 | Push goes directly through APNs and Web Push, not Notification Hubs, matching meal-math. .NET 11, GHCR and React on Static Web Apps (Free) recorded. Repo is public (MIT). Email provider still to decide. Backlog created in Jira project PA with label taskhive. | Integrations, sync and non-functional requirements |
