@@ -21,7 +21,7 @@ This ADR records the rest of TaskHive's runtime and hosting, as listed in `docs/
 
 ### API compute
 
-The API is **one container app**, `taskhive-api`, in the shared environment, with `minReplicas = 0`. It scales on HTTP traffic and on Service Bus queue length (ADR-0001). There is no Jobs app. The first request after an idle period waits for a replica to start. The offline-first clients hide this, because people keep working locally and sync catches up.
+The API is **one container app**, `ca-taskhive-api`, in the shared environment, with `minReplicas = 0`. It scales on HTTP traffic and on Service Bus queue length (ADR-0001). There is no Jobs app. The first request after an idle period waits for a replica to start. The offline-first clients hide this, because people keep working locally and sync catches up.
 
 ### Runtime and images
 
