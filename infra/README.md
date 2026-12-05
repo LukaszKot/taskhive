@@ -1,0 +1,50 @@
+# Infrastructure
+
+One Terraform config, `main/`. It runs only in GitHub Actions (`.github/workflows/terraform.yml`): `fmt -check`, `validate` and `plan` on pull requests that touch `infra/main/**`, and `apply` on push to `main`. It's never initialised, planned or applied locally against real infrastructure.
+
+There's no bootstrap in this repo. The resource group `rg-taskhive`, the `taskhive` state container and the GitHub Actions OIDC identity are created by `platform`'s bootstrap (platform ADR-0007, PA-268). The identity has Contributor and User Access Administrator on `rg-taskhive`, and Storage Blob Data Contributor on its own state container only. Platform's `infra/main` also lets it join the shared Container Apps environment (PA-269).
+
+CI signs in with OIDC and has no client secret. The azurerm provider and the azurerm backend request their own federated token (`ARM_USE_OIDC`), so the Terraform workflow has no `azure/login` step.
+
+## GitHub Actions settings
+
+This repo is public, and so are its Actions logs. Identifiers are therefore **Secrets**, which GitHub masks in logs. Only plain names are **Variables**. No values are committed here.
+
+Copy them from `platform`'s outputs (`terraform output -json apps` in `infra/bootstrap` for the per-app values) into **Settings → Secrets and variables → Actions**:
+
+| Name | Kind | Platform output |
+|---|---|---|
+| `AZURE_CLIENT_ID` | Secret | bootstrap `apps["taskhive"].github_actions_client_id` |
+| `AZURE_TENANT_ID` | Secret | bootstrap `azure_tenant_id` |
+| `AZURE_SUBSCRIPTION_ID` | Secret | bootstrap `azure_subscription_id` |
+| `TFSTATE_STORAGE_ACCOUNT` | Secret | bootstrap `tfstate_storage_account_name` |
+| `CONTAINER_APPS_ENVIRONMENT_ID` | Secret | `infra/main` `container_apps_environment_id` |
+| `AZURE_RESOURCE_GROUP` | Variable | bootstrap `apps["taskhive"].resource_group_name` |
+| `TFSTATE_RESOURCE_GROUP` | Variable | bootstrap `tfstate_resource_group_name` |
+| `TFSTATE_CONTAINER` | Variable | bootstrap `apps["taskhive"].tfstate_container_name` |
+
+The state key is `main.tfstate`, set in the workflow.
+
+## `infra/main` outputs
+
+| Output | What it is |
+|---|---|
+| `api_fqdn` | The API's public hostname. |
+| `api_identity_client_id` | Client ID of the API's managed identity. Sensitive. |
+| `api_identity_principal_id` | Principal ID of the same identity, for role assignments. Sensitive. |
+
+`api_fqdn` is visible in the merge-to-main run's `Terraform apply` step log. Sensitive outputs aren't, because the logs are public. To read the identity's client ID, use the portal or:
+
+```sh
+az identity show -g rg-taskhive -n id-taskhive-api --query clientId -o tsv
+```
+
+## Container app
+
+`container_apps.tf` puts the API container app `ca-taskhive-api` into platform's shared environment, in West Europe. It runs under the user-assigned identity `id-taskhive-api`, which lives in `rg-taskhive`'s region. There's no Jobs app (ADR-0001).
+
+- External ingress on port 8080, HTTPS only.
+- It scales from 0 to 1 replicas on HTTP traffic. PA-256 adds a Service Bus queue rule.
+- `max_replicas` stays at 1 until PA-105 persists the ASP.NET Core Data Protection keys. Until then each replica has its own keys in memory, so a second replica couldn't read what the first one protected.
+
+Terraform sets only the first image (`:latest`) and then ignores it. On every merge to `main`, the `deploy` job in `.github/workflows/ci.yml` points the app at the new `sha-<short>` image. The image is a public GHCR package, so no registry credentials are needed.
