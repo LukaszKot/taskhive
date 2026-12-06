@@ -14,3 +14,13 @@ output "api_identity_principal_id" {
   value     = azurerm_user_assigned_identity.api.principal_id
   sensitive = true
 }
+
+output "migrate_identity_client_id" {
+  value     = azurerm_user_assigned_identity.migrate.client_id
+  sensitive = true
+}
+
+output "migrate_identity_principal_id" {
+  value     = azurerm_user_assigned_identity.migrate.principal_id
+  sensitive = true
+}
