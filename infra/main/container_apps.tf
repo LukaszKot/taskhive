@@ -11,6 +11,14 @@ resource "azurerm_user_assigned_identity" "api" {
   location            = data.azurerm_resource_group.app.location
 }
 
+# Runs the EF Core migrations, so it's the only identity with DDL rights in
+# the database (db_owner, granted by platform). The API's stays data-only.
+resource "azurerm_user_assigned_identity" "migrate" {
+  name                = "id-taskhive-migrate"
+  resource_group_name = data.azurerm_resource_group.app.name
+  location            = data.azurerm_resource_group.app.location
+}
+
 # The app takes the environment's region (West Europe), not the resource
 # group's.
 resource "azurerm_container_app" "api" {

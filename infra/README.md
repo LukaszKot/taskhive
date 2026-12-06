@@ -32,12 +32,17 @@ The state key is `main.tfstate`, set in the workflow.
 | `api_fqdn` | The API's public hostname. |
 | `api_identity_client_id` | Client ID of the API's managed identity. Sensitive. |
 | `api_identity_principal_id` | Principal ID of the same identity, for role assignments. Sensitive. |
+| `migrate_identity_client_id` | Client ID of `id-taskhive-migrate`, the identity the EF Core migrations run as. Sensitive. |
+| `migrate_identity_principal_id` | Principal ID of the same identity. Sensitive. |
 
-`api_fqdn` is visible in the merge-to-main run's `Terraform apply` step log. Sensitive outputs aren't, because the logs are public. To read the identity's client ID, use the portal or:
+`api_fqdn` is visible in the merge-to-main run's `Terraform apply` step log. Sensitive outputs aren't, because the logs are public. To read an identity's client ID, use the portal or:
 
 ```sh
 az identity show -g rg-taskhive -n id-taskhive-api --query clientId -o tsv
+az identity show -g rg-taskhive -n id-taskhive-migrate --query clientId -o tsv
 ```
+
+Platform's database users step needs both client IDs, as `TASKHIVE_API_CLIENT_ID` and `TASKHIVE_MIGRATE_CLIENT_ID` in platform's GitHub Actions variables.
 
 ## Container app
 
