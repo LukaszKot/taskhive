@@ -19,9 +19,11 @@ Copy them from `platform`'s outputs (`terraform output -json apps` in `infra/boo
 | `AZURE_SUBSCRIPTION_ID` | Secret | bootstrap `azure_subscription_id` |
 | `TFSTATE_STORAGE_ACCOUNT` | Secret | bootstrap `tfstate_storage_account_name` |
 | `CONTAINER_APPS_ENVIRONMENT_ID` | Secret | `infra/main` `container_apps_environment_id` |
+| `SQL_SERVER_FQDN` | Secret | `infra/main` `sql_server_fqdn` |
 | `AZURE_RESOURCE_GROUP` | Variable | bootstrap `apps["taskhive"].resource_group_name` |
 | `TFSTATE_RESOURCE_GROUP` | Variable | bootstrap `tfstate_resource_group_name` |
 | `TFSTATE_CONTAINER` | Variable | bootstrap `apps["taskhive"].tfstate_container_name` |
+| `SQL_DATABASE_NAME` | Variable | `infra/main` `taskhive_database_name` |
 
 The state key is `main.tfstate`, set in the workflow.
 
@@ -52,4 +54,12 @@ Platform's database users step needs both client IDs, as `TASKHIVE_API_CLIENT_ID
 - It scales from 0 to 1 replicas on HTTP traffic. PA-256 adds a Service Bus queue rule.
 - `max_replicas` stays at 1 until PA-105 persists the ASP.NET Core Data Protection keys. Until then each replica has its own keys in memory, so a second replica couldn't read what the first one protected.
 
-Terraform sets only the first image (`:latest`) and then ignores it. On every merge to `main`, the `deploy` job in `.github/workflows/ci.yml` points the app at the new `sha-<short>` image. The image is a public GHCR package, so no registry credentials are needed.
+The app's `ConnectionStrings__TaskHive` points at TaskHive's database on platform's shared SQL server (platform ADR-0005). It uses `Authentication=Active Directory Managed Identity` with `id-taskhive-api`'s client ID, so there's no password. That identity can read and write data only.
+
+## Migration job
+
+`caj-taskhive-migrate` applies the EF Core migrations (ADR-0004). It's a manually triggered job in the same environment and region, running the API image with the argument `migrate` as `id-taskhive-migrate`, the identity in `db_owner`. It has no retries and a 10-minute timeout. CI starts it before every rollout and stops the deploy if it fails. To read a failed run's output, query its console logs in Log Analytics or use `az containerapp job execution list -g rg-taskhive -n caj-taskhive-migrate`.
+
+## Image rollout
+
+Terraform sets only the first image (`:latest`) and then ignores it. On every merge to `main`, the `deploy` job in `.github/workflows/ci.yml` points the migration job, then the app, at the new `sha-<short>` image. The image is a public GHCR package, so no registry credentials are needed.
