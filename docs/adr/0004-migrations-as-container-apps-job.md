@@ -1,7 +1,7 @@
 # ADR-0004: EF Core migrations run as a manual Container Apps job before each rollout
 
 **Date**: 2026-12-06
-**Status**: proposed
+**Status**: accepted
 **Deciders**: Łukasz Kot (with Claude Code)
 **Jira**: PA-104
 
