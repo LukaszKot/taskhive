@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 using TaskHive.Habits.Infrastructure.Persistence;
 
-namespace TaskHive.Api.Tests;
+namespace TaskHive.IntegrationTests;
 
 public class HabitsDbContextTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
 {

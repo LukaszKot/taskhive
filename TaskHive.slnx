@@ -14,7 +14,7 @@
     <Project Path="src/Modules/Habits/TaskHive.Habits.Infrastructure/TaskHive.Habits.Infrastructure.csproj" />
   </Folder>
   <Folder Name="/tests/">
-    <Project Path="tests/TaskHive.Api.Tests/TaskHive.Api.Tests.csproj" />
+    <Project Path="tests/TaskHive.IntegrationTests/TaskHive.IntegrationTests.csproj" />
     <Project Path="tests/TaskHive.Architecture.Tests/TaskHive.Architecture.Tests.csproj" />
   </Folder>
 </Solution>

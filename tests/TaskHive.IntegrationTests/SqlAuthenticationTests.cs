@@ -1,6 +1,6 @@
 using Microsoft.Data.SqlClient;
 
-namespace TaskHive.Api.Tests;
+namespace TaskHive.IntegrationTests;
 
 public class SqlAuthenticationTests
 {

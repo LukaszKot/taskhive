@@ -1,19 +1,19 @@
-using Microsoft.AspNetCore.Mvc.Testing;
+using DotNet.Testcontainers.Builders;
+
 using Microsoft.Data.SqlClient;
 
-namespace TaskHive.Api.Tests;
+namespace TaskHive.IntegrationTests;
 
-// Runs the migrate job's code path (DatabaseMigrator) against a real SQL
-// Server, one fresh database per test.
-public class DatabaseMigrationTests(WebApplicationFactory<Program> factory, SqlServerFixture sqlServer)
-    : IClassFixture<WebApplicationFactory<Program>>, IClassFixture<SqlServerFixture>
+// Runs the API image with `migrate`, as caj-taskhive-migrate does (ADR-0004),
+// against SQL Server in Docker. One fresh database per test.
+public class DatabaseMigrationTests(SqlServerFixture fixture) : IClassFixture<SqlServerFixture>
 {
     [Fact]
-    public async Task Migrations_grant_the_API_identity_read_and_write()
+    public async Task Migrate_grants_the_API_identity_read_and_write()
     {
         var connectionString = await CreateDatabaseAsync("with_api_user", "CREATE USER [id-taskhive-api] WITHOUT LOGIN;");
 
-        await MigrateAsync(connectionString);
+        Assert.Equal(0, await RunMigrateAsync(fixture.NetworkConnectionString("with_api_user")));
 
         Assert.True(await HasAppliedMigrationsAsync(connectionString));
         Assert.Equal(1, await ScalarAsync(connectionString, "SELECT IS_ROLEMEMBER(N'db_datareader', N'id-taskhive-api')"));
@@ -22,28 +22,46 @@ public class DatabaseMigrationTests(WebApplicationFactory<Program> factory, SqlS
 
     // Local and test databases have no id-taskhive-api user.
     [Fact]
-    public async Task Migrations_apply_without_the_API_identity()
+    public async Task Migrate_applies_without_the_API_identity()
     {
         var connectionString = await CreateDatabaseAsync("without_api_user");
 
-        await MigrateAsync(connectionString);
+        Assert.Equal(0, await RunMigrateAsync(fixture.NetworkConnectionString("without_api_user")));
 
         Assert.True(await HasAppliedMigrationsAsync(connectionString));
     }
 
-    private async Task MigrateAsync(string connectionString)
+    // CI stops the deploy on a failed execution, which needs a non-zero exit.
+    [Fact]
+    public async Task Migrate_exits_non_zero_when_it_cannot_migrate()
     {
-        await using var app = factory.WithWebHostBuilder(builder =>
-            builder.UseSetting("ConnectionStrings:TaskHive", connectionString));
+        await CreateDatabaseAsync("wrong_password");
+        var connectionString = new SqlConnectionStringBuilder(fixture.NetworkConnectionString("wrong_password"))
+        {
+            Password = "not-the-password",
+        }.ConnectionString;
 
-        await DatabaseMigrator.MigrateAsync(app.Services, TestContext.Current.CancellationToken);
+        Assert.NotEqual(0, await RunMigrateAsync(connectionString));
+    }
+
+    private async Task<long> RunMigrateAsync(string connectionString)
+    {
+        await using var migrate = new ContainerBuilder(fixture.ApiImage)
+            .WithNetwork(fixture.Network)
+            .WithCommand("migrate")
+            .WithEnvironment("ConnectionStrings__TaskHive", connectionString)
+            .Build();
+
+        await migrate.StartAsync(TestContext.Current.CancellationToken);
+
+        return await migrate.GetExitCodeAsync(TestContext.Current.CancellationToken);
     }
 
     private async Task<string> CreateDatabaseAsync(string name, string? setup = null)
     {
-        await ExecuteAsync(sqlServer.ConnectionString, $"CREATE DATABASE [{name}];");
+        await ExecuteAsync(fixture.ConnectionString, $"CREATE DATABASE [{name}];");
 
-        var connectionString = new SqlConnectionStringBuilder(sqlServer.ConnectionString) { InitialCatalog = name }.ConnectionString;
+        var connectionString = new SqlConnectionStringBuilder(fixture.ConnectionString) { InitialCatalog = name }.ConnectionString;
         if (setup is not null)
         {
             await ExecuteAsync(connectionString, setup);
