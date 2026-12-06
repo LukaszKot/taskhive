@@ -89,6 +89,28 @@ jobs:
       - name: Set image tag
         run: echo "TAG=sha-${GITHUB_SHA::7}" >> "$GITHUB_ENV"
 
+      # ADR-0004: migrations run inside Azure, as the migrate job, before the
+      # rollout. If they fail, this step fails and the old revision keeps
+      # serving.
+      - name: Run migrations
+        run: |
+          az containerapp job update -g "$RG" -n caj-taskhive-migrate \
+            --image "ghcr.io/lukaszkot/taskhive-api:$TAG" --output none
+          execution="$(az containerapp job start -g "$RG" -n caj-taskhive-migrate --query name -o tsv)"
+          echo "Started $execution"
+          # The job's replica timeout is 10 minutes; allow 2 more to schedule.
+          for _ in $(seq 1 72); do
+            status="$(az containerapp job execution show -g "$RG" -n caj-taskhive-migrate \
+              --job-execution-name "$execution" --query properties.status -o tsv)"
+            case "$status" in
+              Succeeded) echo "Migrations applied."; exit 0 ;;
+              Failed|Stopped|Degraded) echo "::error::Migration execution $execution ended as $status."; exit 1 ;;
+            esac
+            sleep 10
+          done
+          echo "::error::Migration execution $execution didn't finish in 12 minutes."
+          exit 1
+
       - name: Deploy API
         run: |
           az containerapp update -g "$RG" -n ca-taskhive-api \

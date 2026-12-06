@@ -19,6 +19,12 @@ resource "azurerm_user_assigned_identity" "migrate" {
   location            = data.azurerm_resource_group.app.location
 }
 
+# Entra-only (platform ADR-0005): each identity signs in as itself, selected
+# by its client ID. Sensitive, because the server FQDN is.
+locals {
+  sql_connection_string = "Server=tcp:${var.sql_server_fqdn},1433;Database=${var.sql_database_name};Authentication=Active Directory Managed Identity;Encrypt=True"
+}
+
 # The app takes the environment's region (West Europe), not the resource
 # group's.
 resource "azurerm_container_app" "api" {
@@ -64,6 +70,55 @@ resource "azurerm_container_app" "api" {
       image  = "ghcr.io/lukaszkot/taskhive-api:latest"
       cpu    = 0.25
       memory = "0.5Gi"
+
+      env {
+        name  = "ConnectionStrings__TaskHive"
+        value = "${local.sql_connection_string};User Id=${azurerm_user_assigned_identity.api.client_id}"
+      }
+    }
+  }
+
+  lifecycle {
+    ignore_changes = [template[0].container[0].image]
+  }
+}
+
+# Applies EF Core migrations, started by CI before each API rollout
+# (ADR-0004). It runs the API image with the argument `migrate`, as
+# id-taskhive-migrate, the only identity with DDL rights. Like the app, its
+# image is ignored here and set by CI.
+resource "azurerm_container_app_job" "migrate" {
+  name                         = "caj-taskhive-migrate"
+  resource_group_name          = data.azurerm_resource_group.app.name
+  location                     = "westeurope" # the shared environment's region; a job has to name it
+  container_app_environment_id = var.container_apps_environment_id
+  workload_profile_name        = "Consumption"
+  replica_timeout_in_seconds   = 600
+  # A failed migration fails the execution, and CI stops; no blind retries.
+  replica_retry_limit = 0
+
+  identity {
+    type         = "UserAssigned"
+    identity_ids = [azurerm_user_assigned_identity.migrate.id]
+  }
+
+  manual_trigger_config {
+    parallelism              = 1
+    replica_completion_count = 1
+  }
+
+  template {
+    container {
+      name   = "migrate"
+      image  = "ghcr.io/lukaszkot/taskhive-api:latest"
+      args   = ["migrate"]
+      cpu    = 0.25
+      memory = "0.5Gi"
+
+      env {
+        name  = "ConnectionStrings__TaskHive"
+        value = "${local.sql_connection_string};User Id=${azurerm_user_assigned_identity.migrate.client_id}"
+      }
     }
   }
 

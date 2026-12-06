@@ -2,7 +2,7 @@ using System.Net;
 
 using Microsoft.AspNetCore.Mvc.Testing;
 
-namespace TaskHive.Api.Tests;
+namespace TaskHive.IntegrationTests;
 
 public class HealthEndpointTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
 {
