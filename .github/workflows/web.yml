@@ -1,0 +1,114 @@
+name: Web
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+    paths:
+      - "web/**"
+      - ".github/workflows/web.yml"
+  push:
+    branches: [main]
+    paths:
+      - "web/**"
+      - ".github/workflows/web.yml"
+
+permissions:
+  contents: read
+
+# One run per PR, or one for main. A new push to a PR replaces its running
+# preview deploy; deploys to main always finish.
+concurrency:
+  group: web-${{ github.event.pull_request.number || 'main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  RG: ${{ vars.AZURE_RESOURCE_GROUP }}
+  # Fork and Dependabot runs get no secrets, so they only build and test.
+  # Dependabot previews would also use up Free's 3 preview slots.
+  CAN_DEPLOY: ${{ github.event_name == 'push' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]') }}
+
+jobs:
+  build-deploy:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      pull-requests: write # the deploy action posts the preview URL
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: web/.nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - run: npm ci
+
+      - run: npm run lint
+
+      - run: npm test
+
+      - if: env.CAN_DEPLOY == 'true'
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      # The API URL comes from the deployed app, not from code. The deployment
+      # token is read at run time, so it isn't stored in GitHub.
+      - name: Read API URL and deployment token
+        if: env.CAN_DEPLOY == 'true'
+        run: |
+          fqdn="$(az containerapp show -g "$RG" -n ca-taskhive-api \
+            --query properties.configuration.ingress.fqdn -o tsv)"
+          echo "VITE_API_BASE_URL=https://$fqdn" >> "$GITHUB_ENV"
+          token="$(az staticwebapp secrets list -g "$RG" -n stapp-taskhive \
+            --query properties.apiKey -o tsv)"
+          echo "::add-mask::$token"
+          echo "SWA_TOKEN=$token" >> "$GITHUB_ENV"
+
+      - if: env.CAN_DEPLOY == 'true'
+        run: npm run build
+
+      # Uploads to production on push to main, and to the PR's preview
+      # environment on a pull request.
+      - if: env.CAN_DEPLOY == 'true'
+        uses: Azure/static-web-apps-deploy@v1
+        with:
+          azure_static_web_apps_api_token: ${{ env.SWA_TOKEN }}
+          repo_token: ${{ secrets.GITHUB_TOKEN }}
+          action: upload
+          app_location: web/dist
+          skip_app_build: true
+
+  # Frees the PR's preview slot.
+  close-preview:
+    if: github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Read deployment token
+        run: |
+          token="$(az staticwebapp secrets list -g "$RG" -n stapp-taskhive \
+            --query properties.apiKey -o tsv)"
+          echo "::add-mask::$token"
+          echo "SWA_TOKEN=$token" >> "$GITHUB_ENV"
+
+      - uses: Azure/static-web-apps-deploy@v1
+        with:
+          azure_static_web_apps_api_token: ${{ env.SWA_TOKEN }}
+          action: close
