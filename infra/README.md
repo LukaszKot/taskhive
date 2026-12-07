@@ -36,8 +36,9 @@ The state key is `main.tfstate`, set in the workflow.
 | `api_identity_principal_id` | Principal ID of the same identity, for role assignments. Sensitive. |
 | `migrate_identity_client_id` | Client ID of `id-taskhive-migrate`, the identity the EF Core migrations run as. Sensitive. |
 | `migrate_identity_principal_id` | Principal ID of the same identity. Sensitive. |
+| `web_default_hostname` | The web app's default hostname on Static Web Apps. |
 
-`api_fqdn` is visible in the merge-to-main run's `Terraform apply` step log. Sensitive outputs aren't, because the logs are public. To read an identity's client ID, use the portal or:
+`api_fqdn` and `web_default_hostname` are visible in the merge-to-main run's `Terraform apply` step log. Sensitive outputs aren't, because the logs are public. To read an identity's client ID, use the portal or:
 
 ```sh
 az identity show -g rg-taskhive -n id-taskhive-api --query clientId -o tsv
@@ -63,3 +64,10 @@ The app's `ConnectionStrings__TaskHive` points at TaskHive's database on platfor
 ## Image rollout
 
 Terraform sets only the first image (`:latest`) and then ignores it. On every merge to `main`, the `deploy` job in `.github/workflows/ci.yml` points the migration job, then the app, at the new `sha-<short>` image. The image is a public GHCR package, so no registry credentials are needed.
+
+## Static Web App
+
+`static_web_app.tf` creates `stapp-taskhive`, the React web app's host, on the Free tier in West Europe (ADR-0002). Terraform only creates it; it has no repository link. The web app and its deploy workflow follow in a separate PR.
+
+- Preview environments are on. Free allows 3 at a time.
+- Free has no SLA. That's accepted (ADR-0002).
