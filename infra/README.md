@@ -67,7 +67,10 @@ Terraform sets only the first image (`:latest`) and then ignores it. On every me
 
 ## Static Web App
 
-`static_web_app.tf` creates `stapp-taskhive`, the React web app's host, on the Free tier in West Europe (ADR-0002). Terraform only creates it; it has no repository link. The web app and its deploy workflow follow in a separate PR.
+`static_web_app.tf` creates `stapp-taskhive`, the React web app's host, on the Free tier in West Europe (ADR-0002). Terraform only creates it; it has no repository link. `.github/workflows/web.yml` builds `web/` and deploys it: to production on merge to `main`, and to a preview environment for each same-repo PR, which it closes when the PR closes.
+
+- CI has no stored deployment token. It signs in with OIDC, reads the token with `az staticwebapp secrets list` and masks it.
+- The build gets the API's URL as `VITE_API_BASE_URL`, read from `ca-taskhive-api`'s ingress in the same step.
 
 - Preview environments are on. Free allows 3 at a time.
 - Free has no SLA. That's accepted (ADR-0002).
