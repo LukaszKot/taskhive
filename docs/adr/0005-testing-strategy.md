@@ -1,7 +1,7 @@
 # ADR-0005: Testing strategy: domain unit tests, architecture tests, one integration tests project, UI tests, E2E
 
 **Date**: 2026-12-08
-**Status**: proposed
+**Status**: accepted
 **Deciders**: Łukasz Kot (with Claude Code)
 **Jira**: PA-356
 
