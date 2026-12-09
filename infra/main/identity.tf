@@ -55,6 +55,10 @@ resource "azuread_application" "web" {
   sign_in_audience = "AzureADMyOrg"
   owners           = local.owners
 
+  api {
+    requested_access_token_version = 2
+  }
+
   single_page_application {
     redirect_uris = ["${local.web_origin}/", "http://localhost:5173/"]
   }
@@ -91,6 +95,10 @@ resource "azuread_application" "ios" {
   display_name     = "taskhive-ios"
   sign_in_audience = "AzureADMyOrg"
   owners           = local.owners
+
+  api {
+    requested_access_token_version = 2
+  }
 
   public_client {
     redirect_uris = ["msauth.com.lukaszkot.taskhive://auth"]
