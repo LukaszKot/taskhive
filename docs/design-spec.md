@@ -1,6 +1,6 @@
 # TaskHive — Product & Design Specification
 
-**Date**: 2026-11-23 (exported 2026-12-03)
+**Date**: 2026-11-23 (exported 2026-12-09)
 **Status**: draft (living spec)
 **Owner**: Łukasz Kot (with Claude Code)
 **Jira**: PA-86 (epic), label `taskhive`
@@ -36,7 +36,7 @@ Each space is a tenant, and its data is isolated from other spaces. Users and sp
 | Space | Account (owner) | Name, avatar, members, agents, personal or team mode | Owner, admins, members. Invitations expire after 14 days. Removing a space deletes all its data. |
 | Project | Space | Name, purpose (description), colour, access (open, limited, private), managers, members, time attributes on/off, state (active or ended) | The creator becomes manager. Can be shared with one other space. Must be ended before it can be deleted. |
 | Section | Project | Name, order, archived | Can be cloned, converted to a project, archived and restored. |
-| Task | Project or Single tasks | Name, assignee (a person or an AI agent), section, tags, priority star, due date and time, reminders, recurrence, time needed, time spent, followers, status (active, in progress, needs review, completed, abandoned), reviewed or unread per user | Completed tasks are archived after 3 am. Deletion is permanent and restricted. |
+| Task | Project or Single tasks | Name, assignee (a person or an AI agent), section, tags, priority star, due date and time, reminders, recurrence, time needed, time spent, followers, Boomerang (on or off) and its timer start, status (active, in progress, needs review, completed, abandoned), reviewed or unread per user | Completed tasks are archived after 3 am, unless a Boomerang timer is running. Deletion is permanent and restricted. |
 | Habit (new in TaskHive) | Project (optionally a section) or standalone | Name, type (good or bad), icon, colour, goal (value, unit, period), repeat, start date, reminders, end condition, owner, archived | Placed like a task: in a project or standalone. Only its creator owns it and checks in. Streaks and statistics are calculated from its statuses, never stored. |
 | Habit log (new in TaskHive) | Habit, date | Value, unit, created at | Several logs a day are added together. Undoing a day removes that day's logs. |
 | Habit status (new in TaskHive) | Habit, period (day, week, month or year) | In progress, completed, skipped, failed (succeeded for bad habits) | Decided by the period's log total, or set by hand (skip, fail). Off Mode sets skipped. |
@@ -59,7 +59,7 @@ TaskHive offers three personal views (Priority, Incoming and Single tasks) on to
 
 | View | Contents | Rules |
 | --- | --- | --- |
-| **Priority** | Starred tasks from any project. Optional automatic rules: assigned to you, due today, overdue, you were mentioned, today's reminders. | A task created here is stored in Single tasks. Priority is a lens, never a location. |
+| **Priority** | Starred tasks from any project. Optional automatic rules: assigned to you, due today, overdue, you were mentioned, today's reminders, Boomerang timers running. | A task created here is stored in Single tasks. Priority is a lens, never a location. |
 | **Incoming** | Everything that needs attention, in groups: Due today, Overdue, Reminders, Assigned to you, You were mentioned in, Needs review (tasks your agents finished; new in TaskHive), Recently added (email, Quick Add, integrations, widgets). | Mark a task reviewed with the orange button or a right swipe; mark a whole group with "Mark as Reviewed". Commenting, renaming or changing a field also marks it reviewed, with Undo. A reviewed overdue task comes back the next day. |
 | **Single tasks** | Tasks with no project: Quick Add, email, tasks created in Priority, Calendar or Tags. | Private to the owner by default. "Task Me" on a member's profile drops a task into their Single tasks. |
 | **Calendar** | Tasks with due dates and reminders; future recurrences greyed out with ⟳. | Week or next-30-days mode. Days collapse. Dragging a task to another day changes its due date. Filter by member. |
@@ -79,6 +79,7 @@ Incoming timing rules:
 - **Quick add with #:** typing `#` after the name opens a picker for project, section, responsible person, date, time, recurrence, reminder, tags and priority. A partial word filters it. A task can be added to the top or the bottom of a list.
 - **Overdue state:** the date turns red with a flame icon.
 - **Recurrence:** needs a due date. Presets are daily, every 2 days, weekdays, weekly, every 2 weeks, monthly and yearly. Custom is every X days, weeks (with weekdays), months (with a day) or years. It ends never, on a date, or after X times. An edit applies to "Only this task" or "This and all following tasks". A red counter shows skipped occurrences. Reminders can be relative to the due date.
+- **Boomerang (new in TaskHive):** a switch on a single task that brings it back after the time it took until it was needed again. Completing the task starts a timer. The task stays completed and shows in a "Timers running" group at the top of its list, with the elapsed time and a Stop button. Pressing Stop records the time X since completion and creates a clone due at Stop time + X. The clone keeps the fields and pinned comments, its first comment links to the previous task, time spent is reset, and Boomerang stays on. A due time from 22:00 up to 6:00 moves to 6:00, the next morning. Turning Boomerang off or restoring the task while its timer runs discards the timer, and no clone is created. Boomerang and recurrence exclude each other, and abandoning a task starts no timer. Stop works offline, using the device's time and time zone.
 - **Lifecycle:** active → completed or abandoned. Both show under "Completed today" or "Abandoned today" until 3 am, then go to history. Abandoned tasks can be restored. Deleting is permanent. Only the owner, admins and project managers may delete, or the author within 5 minutes of creating the task.
 - **Read state:** each user has a reviewed or unread flag per task. A blue dot marks new activity.
 - **Following:** a user follows a task automatically when assigned, mentioned, or when adding it to a project they don't follow.
@@ -244,6 +245,7 @@ Customisation:
 - **Incoming rows** add an orange "reviewed" button.
 - **Task details:** the fields as chips at the top, then pinned and regular comments, the inline activity log, and the comment editor at the bottom. Fullscreen and focus modes are available.
 - **Completed and abandoned today** stay visible in a collapsed group at the end of the list until 3 am.
+- **Timers running (new in TaskHive):** completed Boomerang tasks whose timer runs, in a group at the top of the list, each with its elapsed time and a Stop button. They stay there past 3 am until stopped.
 
 ### Interaction patterns
 
@@ -296,9 +298,9 @@ TaskHive is hosted on the portfolio platform, following the same pattern as the 
 | Area | Requirement |
 | --- | --- |
 | Hosting | Azure, in the same subscription as the other portfolio apps. TaskHive gets its own repo, its own resource group (`rg-taskhive`) and its own Terraform. Its API runs as a container app in the shared Container Apps environment provisioned by the platform repo. |
-| Infrastructure as code | Terraform in two configs, as in email-triage. `infra/bootstrap` is applied once, locally, by you: state storage, resource group, and the GitHub Actions OIDC identity. `infra/main` runs only in GitHub Actions: plan on pull requests, apply on merge to `main`. No client secrets, only OIDC federated credentials scoped to the resource group. |
+| Infrastructure as code | Terraform in one config, `infra/main`, which runs only in GitHub Actions: plan on pull requests, apply on merge to `main`. TaskHive has no bootstrap of its own. The `platform` repo onboards it (platform ADR-0007): its bootstrap creates the resource group, TaskHive's state container and the GitHub Actions OIDC identity, and its `infra/main` grants that identity access to platform-owned resources. No client secrets, only OIDC federated credentials scoped to the resource group. |
 | Region and data residency | EU. Resource group in Poland Central; resources in West Europe wherever Poland Central lacks a service, as email-triage does. |
-| Identity and sign-in | The shared Microsoft Entra External ID tenant provisioned by `platform`. TaskHive is one more app registration in it, which gives single sign-on with the other portfolio apps. The tenant ID and authority come from `platform` outputs, copied into TaskHive's GitHub Actions variables. |
+| Identity and sign-in | The shared Microsoft Entra External ID tenant provisioned by `platform`. TaskHive is one more app registration in it, which gives single sign-on with the other portfolio apps. The tenant ID and authority come from `platform` outputs, copied into TaskHive's GitHub Actions variables. Sign-up is by invitation only: open self-service sign-up is off, and only someone with a pending TaskHive invitation can create an account. |
 | Tenancy | One application instance serves all spaces. Each space is a tenant with isolated data. |
 | Secrets | Key Vault with RBAC. Services read secrets through managed identity. No secret values in repos or Terraform state. |
 | Observability | Application Insights on a Log Analytics workspace with 30-day retention. |
@@ -338,6 +340,9 @@ Newest first. Each row is one change you asked for, with the sections it touched
 
 | Date | Decision | Sections affected |
 | --- | --- | --- |
+| 2026-12-09 | Sign-up is by invitation only. Open self-service sign-up in the identity tenant is off; only people with a pending TaskHive invitation can create an account. | Integrations, sync and non-functional requirements |
+| 2026-12-02 | Boomerang added: a per-task switch. Completing the task starts a timer; Stop creates a clone due after the same time again, moved to 6:00 if it falls between 22:00 and 6:00. It excludes recurrence, the clone keeps pinned comments, and running timers show in their own group and a Priority rule. | Domain model, Core features (Personal views, Tasks), UI and UX |
+| 2026-12-02 | No bootstrap in the TaskHive repo: platform onboards TaskHive (resource group, state container, CI OIDC identity) as platform ADR-0007 decided. TaskHive keeps only infra/main, applied through CI. | Non-functional requirements |
 | 2026-12-03 | Sync protocol decided (ADR-0003, PA-100): pull/push with last change wins per field, timed by the client's edit. Adding comments and habit logs never conflicts, edits merge per field, and deletes always win. The web app stores data with Dexie.js on IndexedDB instead of WatermelonDB; the iPhone app uses SQLite. | Integrations, sync and non-functional requirements |
 | 2026-11-29 | No separate Jobs app: the API is a single container app built as a modular monolith. Background work goes through an outbox with a publish-at time to Azure Service Bus, consumed by the API, which scales on HTTP and queue length. Delays while it is scaled to zero are accepted. | Integrations, sync and non-functional requirements |
 | 2026-11-27 | References to the apps this spec was researched from removed, so the spec stands on its own; the only one kept is the import integration. Source links, the Sources section and the research-only open questions removed; the sync-conflict question dropped as already decided. | All |
