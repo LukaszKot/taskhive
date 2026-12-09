@@ -41,7 +41,7 @@ resource "azuread_application" "api" {
 
   lifecycle {
     prevent_destroy = true
-    ignore_changes = [identifier_uris]
+    ignore_changes  = [identifier_uris]
   }
 }
 
