@@ -6,6 +6,14 @@ terraform {
       source  = "hashicorp/azurerm"
       version = ">= 4.2.0, < 5.0.0"
     }
+    azuread = {
+      source  = "hashicorp/azuread"
+      version = ">= 3.10.0, < 4.0.0"
+    }
+    msgraph = {
+      source  = "microsoft/msgraph"
+      version = ">= 0.6.0, < 0.7.0"
+    }
   }
 
   # Partial config on purpose. The state account and container come from
@@ -18,4 +26,16 @@ terraform {
 # The subscription comes from ARM_SUBSCRIPTION_ID, set in CI.
 provider "azurerm" {
   features {}
+}
+
+provider "azuread" {
+  tenant_id = var.external_id_tenant_id
+  client_id = var.external_id_ci_client_id
+  use_oidc  = true
+}
+
+provider "msgraph" {
+  tenant_id = var.external_id_tenant_id
+  client_id = var.external_id_ci_client_id
+  use_oidc  = true
 }

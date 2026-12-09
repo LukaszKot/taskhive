@@ -1,7 +1,12 @@
+using System.Security.Claims;
+
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.DataProtection;
 
 using TaskHive.Api;
 using TaskHive.Habits.Infrastructure;
+
+const string ApiUserPolicy = "ApiUser";
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -9,6 +14,22 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddDataProtection().SetApplicationName("TaskHive");
 builder.Services.AddHealthChecks();
 builder.Services.AddHabitsModule(builder.Configuration);
+
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        builder.Configuration.Bind("Authentication", options);
+        options.MapInboundClaims = false;
+    });
+builder.Services.AddAuthorizationBuilder()
+    .AddPolicy(ApiUserPolicy, policy => policy
+        .RequireAuthenticatedUser()
+        .RequireAssertion(context =>
+            context.User.FindFirstValue("scp")?.Split(' ').Contains("access_as_user") == true));
+builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
+    .WithOrigins(builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [])
+    .AllowAnyHeader()
+    .AllowAnyMethod()));
 
 var app = builder.Build();
 
@@ -20,6 +41,16 @@ if (args is ["migrate"])
     return;
 }
 
+app.UseCors();
+app.UseAuthentication();
+app.UseAuthorization();
+
 app.MapHealthChecks("/health");
 
+var api = app.MapGroup("/api/v1").RequireAuthorization(ApiUserPolicy);
+api.MapGet("/me", (ClaimsPrincipal user) =>
+    new Me(user.FindFirstValue("oid")!, user.FindFirstValue("name"), user.FindFirstValue("email")));
+
 app.Run();
+
+internal sealed record Me(string Id, string? Name, string? Email);

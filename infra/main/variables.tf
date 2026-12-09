@@ -18,3 +18,19 @@ variable "sql_database_name" {
   description = "TaskHive's database on the shared server, from platform's taskhive_database_name output. Set from the SQL_DATABASE_NAME GitHub Actions variable."
   type        = string
 }
+
+variable "external_id_tenant_id" {
+  description = "The shared External ID tenant's ID, from platform's external_id_tenant_id output. Set from the EXTERNAL_ID_TENANT_ID GitHub Actions variable."
+  type        = string
+}
+
+variable "external_id_authority" {
+  description = "The External ID tenant's authority, https://<name>.ciamlogin.com/, from platform's external_id_authority output. Set from the EXTERNAL_ID_AUTHORITY GitHub Actions variable."
+  type        = string
+}
+
+variable "external_id_ci_client_id" {
+  description = "Client ID of taskhive-github-actions-identity in the External ID tenant (infra/README.md). Set from the EXTERNAL_ID_CI_CLIENT_ID GitHub Actions secret."
+  type        = string
+  sensitive   = true
+}

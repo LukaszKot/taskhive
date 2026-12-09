@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
     <!-- Since SqlClient 7, Entra authentication (Authentication=Active
          Directory Managed Identity) ships in this separate package. -->
     <PackageReference Include="Microsoft.Data.SqlClient.Extensions.Azure" />
