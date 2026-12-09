@@ -73,9 +73,6 @@ jobs:
           echo "::add-mask::$token"
           echo "SWA_TOKEN=$token" >> "$GITHUB_ENV"
 
-      # Sign-in (ADR-0006). These ship in the JavaScript anyway, so they're
-      # Variables. Previews build with them too, but can't sign in: their URLs
-      # aren't registered redirect URIs.
       - if: env.CAN_DEPLOY == 'true'
         run: npm run build
         env:

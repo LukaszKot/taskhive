@@ -30,8 +30,6 @@ output "web_default_hostname" {
   value       = azurerm_static_web_app.web.default_host_name
 }
 
-# Public anyway: the web app's JavaScript carries them. CI reads the web ones
-# for the build; see infra/README.md.
 output "api_client_id" {
   value = azuread_application.api.client_id
 }

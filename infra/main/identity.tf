@@ -1,10 +1,4 @@
-# TaskHive's registrations and user flow in the shared External ID tenant
-# (ADR-0006). The azuread and msgraph providers sign in to that tenant as
-# taskhive-github-actions-identity, which owns everything here; it's created by
-# hand once, see infra/README.md.
-
 locals {
-  # Any fixed UUID: the scope's ID must not change once clients use it.
   api_scope_id = "8e925e9c-841e-4fa0-9dc1-815cfe49e44b"
 
   web_origin = "https://${azurerm_static_web_app.web.default_host_name}"
@@ -39,7 +33,6 @@ resource "azuread_application" "api" {
     }
   }
 
-  # /api/v1/me returns it; v2 access tokens carry name and oid already.
   optional_claims {
     access_token {
       name = "email"
@@ -48,8 +41,6 @@ resource "azuread_application" "api" {
 
   lifecycle {
     prevent_destroy = true
-    # Managed by azuread_application_identifier_uri.api, since the URI
-    # contains this app's own client ID.
     ignore_changes = [identifier_uris]
   }
 }
@@ -59,7 +50,6 @@ resource "azuread_application_identifier_uri" "api" {
   identifier_uri = "api://${azuread_application.api.client_id}"
 }
 
-# PR previews get no redirect URI: SPA redirect URIs can't use wildcards.
 resource "azuread_application" "web" {
   display_name     = "taskhive-web"
   sign_in_audience = "AzureADMyOrg"
@@ -97,7 +87,6 @@ resource "azuread_application" "web" {
   }
 }
 
-# The iPhone app (PA-155), bundle ID com.lukaszkot.taskhive.
 resource "azuread_application" "ios" {
   display_name     = "taskhive-ios"
   sign_in_audience = "AzureADMyOrg"
@@ -150,7 +139,6 @@ resource "azuread_service_principal" "ios" {
   owners    = local.owners
 }
 
-# Consent to the API scope, which External ID users can't give themselves.
 resource "azuread_application_pre_authorized" "web" {
   application_id       = azuread_application.api.id
   authorized_client_id = azuread_application.web.client_id
@@ -163,9 +151,6 @@ resource "azuread_application_pre_authorized" "ios" {
   permission_ids       = [local.api_scope_id]
 }
 
-# Admin consent to sign-in itself, for all users. Through Graph directly:
-# azuread's grant resource needs Directory.ReadWrite.All, Graph only
-# DelegatedPermissionGrant.ReadWrite.All.
 resource "msgraph_resource" "web_sign_in_consent" {
   url = "oauth2PermissionGrants"
   body = {
@@ -186,9 +171,6 @@ resource "msgraph_resource" "ios_sign_in_consent" {
   }
 }
 
-# Email with password, sign-up off: people join only by invitation (ADR-0006,
-# PA-113 adds the invitation check). The linked apps are set at creation;
-# changing them may replace the flow.
 resource "msgraph_resource" "user_flow" {
   url = "identity/authenticationEventsFlows"
   body = {

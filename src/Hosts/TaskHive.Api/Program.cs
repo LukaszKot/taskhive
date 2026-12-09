@@ -15,8 +15,6 @@ builder.Services.AddDataProtection().SetApplicationName("TaskHive");
 builder.Services.AddHealthChecks();
 builder.Services.AddHabitsModule(builder.Configuration);
 
-// Access tokens from the External ID tenant (ADR-0006). Authority and
-// Audience come from configuration; claims keep their JWT names (oid, scp).
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {

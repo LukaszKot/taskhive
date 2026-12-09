@@ -24,8 +24,7 @@ defaults:
     working-directory: infra/main
 
 # The repo is public, so its Actions logs are too. Identifiers are Secrets,
-# which GitHub masks in logs. Only plain names already in the spec, and the
-# External ID values the web app's JavaScript carries anyway (ADR-0006), are
+# which GitHub masks in logs. Only plain names already in the spec are
 # Variables. There's no plan comment on PRs, because comments aren't masked.
 env:
   ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}

@@ -9,9 +9,6 @@ using DotNet.Testcontainers.Networks;
 
 namespace TaskHive.IntegrationTests;
 
-// The API image with a mock OpenID provider in place of the External ID
-// tenant (ADR-0006), on one Docker network. The provider issues a token per
-// kind below, picked by the `scope` the test asks for.
 public sealed class ApiFixture : IAsyncLifetime
 {
     public const string Audience = "api://taskhive-test";
@@ -80,8 +77,6 @@ public sealed class ApiFixture : IAsyncLifetime
         await network.DisposeAsync();
     }
 
-    // The provider names the issuer after the Host header, so tokens fetched
-    // through the mapped port must claim the address the API sees.
     private async Task<string> TokenAsync(string kind)
     {
         using var http = new HttpClient();

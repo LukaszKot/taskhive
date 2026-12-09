@@ -4,8 +4,6 @@ using System.Net.Http.Json;
 
 namespace TaskHive.IntegrationTests;
 
-// GET /api/v1/me on the API image, with tokens from a mock OpenID provider
-// (ADR-0006).
 public class MeEndpointTests(ApiFixture fixture) : IClassFixture<ApiFixture>
 {
     [Fact]
@@ -44,7 +42,6 @@ public class MeEndpointTests(ApiFixture fixture) : IClassFixture<ApiFixture>
         Assert.Equal(new Me(ApiFixture.UserId, ApiFixture.UserName, ApiFixture.UserEmail), me);
     }
 
-    // The web app calls the API from its own origin.
     [Fact]
     public async Task Allows_the_web_app_origin()
     {

@@ -28,9 +28,6 @@ provider "azurerm" {
   features {}
 }
 
-# The External ID tenant, not the subscription's (ADR-0006). Both sign in as
-# taskhive-github-actions-identity, which lives in that tenant, with its own
-# federated token; the ARM_* variables name the workforce identity instead.
 provider "azuread" {
   tenant_id = var.external_id_tenant_id
   client_id = var.external_id_ci_client_id

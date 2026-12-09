@@ -76,7 +76,6 @@ resource "azurerm_container_app" "api" {
         value = "${local.sql_connection_string};User Id=${azurerm_user_assigned_identity.api.client_id}"
       }
 
-      # Access tokens from the External ID tenant (ADR-0006).
       env {
         name  = "Authentication__Authority"
         value = "${trimsuffix(var.external_id_authority, "/")}/${var.external_id_tenant_id}/v2.0"

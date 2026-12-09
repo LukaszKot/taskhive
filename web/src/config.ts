@@ -4,8 +4,6 @@ export function apiBaseUrl(): string {
   return required('VITE_API_BASE_URL')
 }
 
-// The SPA's registration in the External ID tenant (ADR-0006), set at build
-// time from GitHub Variables, and locally from web/.env.local.
 export function authConfig() {
   return {
     clientId: required('VITE_AUTH_CLIENT_ID'),
