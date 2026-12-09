@@ -29,3 +29,21 @@ output "web_default_hostname" {
   description = "The web app's default hostname on Static Web Apps."
   value       = azurerm_static_web_app.web.default_host_name
 }
+
+# Public anyway: the web app's JavaScript carries them. CI reads the web ones
+# for the build; see infra/README.md.
+output "api_client_id" {
+  value = azuread_application.api.client_id
+}
+
+output "api_scope" {
+  value = "${azuread_application_identifier_uri.api.identifier_uri}/access_as_user"
+}
+
+output "web_client_id" {
+  value = azuread_application.web.client_id
+}
+
+output "ios_client_id" {
+  value = azuread_application.ios.client_id
+}

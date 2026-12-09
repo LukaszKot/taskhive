@@ -24,6 +24,13 @@ Copy them from `platform`'s outputs (`terraform output -json apps` in `infra/boo
 | `TFSTATE_RESOURCE_GROUP` | Variable | bootstrap `tfstate_resource_group_name` |
 | `TFSTATE_CONTAINER` | Variable | bootstrap `apps["taskhive"].tfstate_container_name` |
 | `SQL_DATABASE_NAME` | Variable | `infra/main` `taskhive_database_name` |
+| `EXTERNAL_ID_CI_CLIENT_ID` | Secret | None: `taskhive-github-actions-identity`'s client ID, see [External ID tenant](#external-id-tenant) |
+| `EXTERNAL_ID_TENANT_ID` | Variable | `infra/main` `external_id_tenant_id` |
+| `EXTERNAL_ID_AUTHORITY` | Variable | `infra/main` `external_id_authority` |
+| `AUTH_WEB_CLIENT_ID` | Variable | This repo's `infra/main` `web_client_id`, after its first apply |
+| `AUTH_API_SCOPE` | Variable | This repo's `infra/main` `api_scope`, after its first apply |
+
+The External ID values are Variables, not Secrets: the web app's JavaScript carries them anyway (ADR-0006).
 
 The state key is `main.tfstate`, set in the workflow.
 
@@ -37,8 +44,12 @@ The state key is `main.tfstate`, set in the workflow.
 | `migrate_identity_client_id` | Client ID of `id-taskhive-migrate`, the identity the EF Core migrations run as. Sensitive. |
 | `migrate_identity_principal_id` | Principal ID of the same identity. Sensitive. |
 | `web_default_hostname` | The web app's default hostname on Static Web Apps. |
+| `api_client_id` | Client ID of `taskhive-api` in the External ID tenant, the API's token audience. |
+| `api_scope` | The scope the clients request, `api://<api client ID>/access_as_user`. |
+| `web_client_id` | Client ID of `taskhive-web`. |
+| `ios_client_id` | Client ID of `taskhive-ios`, for PA-155. |
 
-`api_fqdn` and `web_default_hostname` are visible in the merge-to-main run's `Terraform apply` step log. Sensitive outputs aren't, because the logs are public. To read an identity's client ID, use the portal or:
+`api_fqdn`, `web_default_hostname` and the External ID outputs are visible in the merge-to-main run's `Terraform apply` step log. Sensitive outputs aren't, because the logs are public. To read an identity's client ID, use the portal or:
 
 ```sh
 az identity show -g rg-taskhive -n id-taskhive-api --query clientId -o tsv
@@ -46,6 +57,34 @@ az identity show -g rg-taskhive -n id-taskhive-migrate --query clientId -o tsv
 ```
 
 Platform's database users step needs both client IDs, as `TASKHIVE_API_CLIENT_ID` and `TASKHIVE_MIGRATE_CLIENT_ID` in platform's GitHub Actions variables.
+
+## External ID tenant
+
+`identity.tf` registers TaskHive in platform's shared External ID tenant (ADR-0006):
+
+- `taskhive-api`, which exposes the scope `access_as_user`;
+- `taskhive-web`, the SPA, with redirect URIs for the Static Web App's production hostname and `http://localhost:5173/`;
+- `taskhive-ios`, a public client with `msauth.com.lukaszkot.taskhive://auth`;
+- the user flow `taskhive`: email with password, and sign-up off (invitation only, PA-113).
+
+PR previews can't sign in, since SPA redirect URIs can't use wildcards.
+
+The `azuread` and `msgraph` providers sign in to that tenant as `taskhive-github-actions-identity`, not as the workforce identity above. Create it by hand once, as a tenant admin in the External ID tenant, before the first plan that includes `identity.tf`:
+
+1. Register the app `taskhive-github-actions-identity` (single tenant, no redirect URI, no secret).
+2. Add two federated credentials (issuer `https://token.actions.githubusercontent.com`, audience `api://AzureADTokenExchange`), with the same subjects as the workforce identity's in platform's bootstrap:
+   - `repo:LukaszKot@<owner id>/taskhive@<repo id>:ref:refs/heads/main`
+   - `repo:LukaszKot@<owner id>/taskhive@<repo id>:pull_request`
+3. Under **API permissions**, add these Microsoft Graph application permissions, then **Grant admin consent**:
+   - `Application.ReadWrite.OwnedBy`
+   - `Application.Read.All`
+   - `DelegatedPermissionGrant.ReadWrite.All`
+   - `EventListener.ReadWrite.All`
+4. Set its client ID as the `EXTERNAL_ID_CI_CLIENT_ID` secret, and platform's External ID outputs as the `EXTERNAL_ID_TENANT_ID` and `EXTERNAL_ID_AUTHORITY` variables.
+
+After the first apply, copy the `web_client_id` and `api_scope` outputs to the `AUTH_WEB_CLIENT_ID` and `AUTH_API_SCOPE` variables, then re-run the web workflow on `main`.
+
+For local sign-in, put the same values in `web/.env.local` as `VITE_AUTH_CLIENT_ID`, `VITE_AUTH_AUTHORITY` (`<authority><tenant id>`) and `VITE_API_SCOPE`.
 
 ## Container app
 
@@ -56,6 +95,8 @@ Platform's database users step needs both client IDs, as `TASKHIVE_API_CLIENT_ID
 - `max_replicas` stays at 1 until PA-105 persists the ASP.NET Core Data Protection keys. Until then each replica has its own keys in memory, so a second replica couldn't read what the first one protected.
 
 The app's `ConnectionStrings__TaskHive` points at TaskHive's database on platform's shared SQL server (platform ADR-0005). It uses `Authentication=Active Directory Managed Identity` with `id-taskhive-api`'s client ID, so there's no password. That identity can read and write data only.
+
+It validates access tokens from the External ID tenant (ADR-0006). `Authentication__Authority` and `Authentication__Audience` (`taskhive-api`'s client ID) are set from `identity.tf`, and `Cors__AllowedOrigins__0` allows the Static Web App's production origin.
 
 ## Migration job
 
@@ -71,6 +112,7 @@ Terraform sets only the first image (`:latest`) and then ignores it. On every me
 
 - CI has no stored deployment token. It signs in with OIDC, reads the token with `az staticwebapp secrets list` and masks it.
 - The build gets the API's URL as `VITE_API_BASE_URL`, read from `ca-taskhive-api`'s ingress in the same step.
+- It gets the sign-in settings `VITE_AUTH_CLIENT_ID`, `VITE_AUTH_AUTHORITY` and `VITE_API_SCOPE` from the variables above.
 
 - Preview environments are on. Free allows 3 at a time.
 - Free has no SLA. That's accepted (ADR-0002).

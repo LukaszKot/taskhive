@@ -28,7 +28,11 @@ Before this ticket, nothing could manage the External ID tenant from CI. Platfor
 - `infra/main/identity.tf` holds the three applications, their service principals, the API scope and the user flow.
 - A second identity, `taskhive-github-actions-identity`, lives inside the External ID tenant. It is created by hand once and documented in `infra/README.md`. It has:
   - federated credentials for this repo's `main` and pull requests;
-  - Graph application permissions `Application.ReadWrite.OwnedBy` and `EventListener.ReadWrite.All`, with admin consent.
+  - Graph application permissions, with admin consent:
+    - `Application.ReadWrite.OwnedBy` for the registrations;
+    - `Application.Read.All` to look up Microsoft Graph's service principal;
+    - `DelegatedPermissionGrant.ReadWrite.All` for the admin consent below;
+    - `EventListener.ReadWrite.All` for the user flow.
 - The `azuread` and `msgraph` providers sign in as that identity. `azurerm` keeps the workforce identity.
 
 ### The registrations
@@ -38,6 +42,11 @@ Before this ticket, nothing could manage the External ID tenant from CI. Platfor
 | `taskhive-api` | Web API | none | Scope `access_as_user`, v2 access tokens, identifier URI `api://<client-id>`. |
 | `taskhive-web` | SPA | `https://<Static Web App hostname>`, `http://localhost:5173` | Pre-authorised for the API scope. |
 | `taskhive-ios` | Public client | `msauth.com.lukaszkot.taskhive://auth` | Pre-authorised for the API scope. |
+
+**Consent is granted by Terraform.** External ID users can't consent to apps themselves:
+
+- The web and iOS apps are pre-authorised for the API scope.
+- An admin grant for all users covers Graph `openid` and `offline_access`. It's made through Graph directly (`msgraph_resource`), because azuread's grant resource needs `Directory.ReadWrite.All`.
 
 **PR preview environments have no sign-in.** SPA redirect URIs can't use wildcards, and adding each preview URL would need write rights in the tenant from PR runs.
 

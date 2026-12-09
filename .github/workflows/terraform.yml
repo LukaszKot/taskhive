@@ -24,7 +24,8 @@ defaults:
     working-directory: infra/main
 
 # The repo is public, so its Actions logs are too. Identifiers are Secrets,
-# which GitHub masks in logs. Only plain names already in the spec are
+# which GitHub masks in logs. Only plain names already in the spec, and the
+# External ID values the web app's JavaScript carries anyway (ADR-0006), are
 # Variables. There's no plan comment on PRs, because comments aren't masked.
 env:
   ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
@@ -35,6 +36,9 @@ env:
   TF_VAR_container_apps_environment_id: ${{ secrets.CONTAINER_APPS_ENVIRONMENT_ID }}
   TF_VAR_sql_server_fqdn: ${{ secrets.SQL_SERVER_FQDN }}
   TF_VAR_sql_database_name: ${{ vars.SQL_DATABASE_NAME }}
+  TF_VAR_external_id_tenant_id: ${{ vars.EXTERNAL_ID_TENANT_ID }}
+  TF_VAR_external_id_authority: ${{ vars.EXTERNAL_ID_AUTHORITY }}
+  TF_VAR_external_id_ci_client_id: ${{ secrets.EXTERNAL_ID_CI_CLIENT_ID }}
 
 jobs:
   terraform:

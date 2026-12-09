@@ -75,6 +75,22 @@ resource "azurerm_container_app" "api" {
         name  = "ConnectionStrings__TaskHive"
         value = "${local.sql_connection_string};User Id=${azurerm_user_assigned_identity.api.client_id}"
       }
+
+      # Access tokens from the External ID tenant (ADR-0006).
+      env {
+        name  = "Authentication__Authority"
+        value = "${trimsuffix(var.external_id_authority, "/")}/${var.external_id_tenant_id}/v2.0"
+      }
+
+      env {
+        name  = "Authentication__Audience"
+        value = azuread_application.api.client_id
+      }
+
+      env {
+        name  = "Cors__AllowedOrigins__0"
+        value = local.web_origin
+      }
     }
   }
 
