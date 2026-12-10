@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 
 using TaskHive.SharedKernel;
+using TaskHive.SharedKernel.ValueObjects;
 using TaskHive.Spaces.Contracts;
 
 namespace TaskHive.Api;
@@ -20,7 +21,7 @@ internal sealed class SpaceMembershipFilter(ISpaces spaces, SpaceContext spaceCo
             return;
         }
 
-        spaceContext.Enter(spaceId);
+        spaceContext.Enter(new SpaceId(spaceId));
 
         await next();
     }

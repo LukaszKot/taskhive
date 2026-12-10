@@ -1,6 +1,8 @@
+using TaskHive.SharedKernel.ValueObjects;
+
 namespace TaskHive.SharedKernel;
 
 public interface ISpaceDataEraser
 {
-    Task EraseAsync(Guid spaceId, CancellationToken cancellationToken);
+    Task EraseAsync(SpaceId spaceId, CancellationToken cancellationToken);
 }

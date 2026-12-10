@@ -1,4 +1,8 @@
-namespace TaskHive.Spaces.Domain;
+using TaskHive.SharedKernel.ValueObjects;
+using TaskHive.Spaces.Domain.Entities;
+using TaskHive.Spaces.Domain.ValueObjects;
+
+namespace TaskHive.Spaces.Domain.Aggregates;
 
 public sealed class Space
 {
@@ -10,7 +14,7 @@ public sealed class Space
     {
     }
 
-    public Guid Id { get; private set; }
+    public SpaceId Id { get; private set; }
 
     public string Name { get; private set; } = null!;
 
@@ -20,7 +24,7 @@ public sealed class Space
 
     public static Space CreatePersonal(UserProfile owner, DateTimeOffset now)
     {
-        var space = new Space { Id = Guid.CreateVersion7(now), Name = PersonalName, CreatedAt = now };
+        var space = new Space { Id = new SpaceId(Guid.CreateVersion7(now)), Name = PersonalName, CreatedAt = now };
         space.memberships.Add(new SpaceMembership(space.Id, owner.Id, SpaceRole.Owner));
 
         return space;

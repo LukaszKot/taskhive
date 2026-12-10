@@ -1,6 +1,8 @@
+using TaskHive.SharedKernel.ValueObjects;
+
 namespace TaskHive.SharedKernel;
 
 public interface ISpaceScoped
 {
-    Guid SpaceId { get; }
+    SpaceId SpaceId { get; }
 }

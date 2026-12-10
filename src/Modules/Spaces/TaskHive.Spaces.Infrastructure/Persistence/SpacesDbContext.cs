@@ -2,7 +2,9 @@ using Microsoft.EntityFrameworkCore;
 
 using TaskHive.Persistence;
 using TaskHive.SharedKernel;
-using TaskHive.Spaces.Domain;
+using TaskHive.Spaces.Domain.Aggregates;
+using TaskHive.Spaces.Domain.Entities;
+using TaskHive.Spaces.Domain.ValueObjects;
 
 namespace TaskHive.Spaces.Infrastructure.Persistence;
 
@@ -16,6 +18,12 @@ public sealed class SpacesDbContext(DbContextOptions<SpacesDbContext> options, S
     public DbSet<Space> Spaces => Set<Space>();
 
     public DbSet<SpaceMembership> Memberships => Set<SpaceMembership>();
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        base.ConfigureConventions(configurationBuilder);
+        configurationBuilder.Properties<UserProfileId>().HaveConversion<UserProfileIdConverter>();
+    }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

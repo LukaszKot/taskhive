@@ -1,4 +1,5 @@
-using TaskHive.Spaces.Domain;
+using TaskHive.Spaces.Domain.Aggregates;
+using TaskHive.Spaces.Domain.ValueObjects;
 
 namespace TaskHive.Spaces.UnitTests;
 

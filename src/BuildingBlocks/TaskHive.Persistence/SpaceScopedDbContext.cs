@@ -4,6 +4,7 @@ using System.Reflection;
 using Microsoft.EntityFrameworkCore;
 
 using TaskHive.SharedKernel;
+using TaskHive.SharedKernel.ValueObjects;
 
 namespace TaskHive.Persistence;
 
@@ -14,7 +15,7 @@ public abstract class SpaceScopedDbContext(DbContextOptions options, SpaceContex
     private static readonly PropertyInfo CurrentSpaceIdProperty =
         typeof(SpaceScopedDbContext).GetProperty(nameof(CurrentSpaceId), BindingFlags.Instance | BindingFlags.NonPublic)!;
 
-    private Guid? CurrentSpaceId => spaceContext.SpaceId;
+    private SpaceId CurrentSpaceId => spaceContext.SpaceId ?? default;
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
@@ -30,6 +31,9 @@ public abstract class SpaceScopedDbContext(DbContextOptions options, SpaceContex
         return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
 
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder) =>
+        configurationBuilder.Properties<SpaceId>().HaveConversion<SpaceIdConverter>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         var spaceScopedTypes = modelBuilder.Model.GetEntityTypes()
@@ -42,7 +46,7 @@ public abstract class SpaceScopedDbContext(DbContextOptions options, SpaceContex
             var entity = Expression.Parameter(type, "entity");
             var filter = Expression.Lambda(
                 Expression.Equal(
-                    Expression.Convert(Expression.Property(entity, nameof(ISpaceScoped.SpaceId)), typeof(Guid?)),
+                    Expression.Property(entity, nameof(ISpaceScoped.SpaceId)),
                     Expression.Property(Expression.Constant(this), CurrentSpaceIdProperty)),
                 entity);
 
@@ -59,11 +63,11 @@ public abstract class SpaceScopedDbContext(DbContextOptions options, SpaceContex
             switch (entry.State)
             {
                 case EntityState.Added:
-                    spaceId.CurrentValue = CurrentSpaceId
+                    spaceId.CurrentValue = spaceContext.SpaceId
                         ?? throw new InvalidOperationException($"Cannot add a {entry.Metadata.DisplayName()} outside a space.");
                     break;
                 case EntityState.Modified or EntityState.Deleted
-                    when spaceId.OriginalValue != CurrentSpaceId || spaceId.CurrentValue != CurrentSpaceId:
+                    when spaceId.OriginalValue != spaceContext.SpaceId || spaceId.CurrentValue != spaceContext.SpaceId:
                     throw new InvalidOperationException($"Cannot change a {entry.Metadata.DisplayName()} of another space.");
             }
         }

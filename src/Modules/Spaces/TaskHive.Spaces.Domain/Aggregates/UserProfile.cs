@@ -1,4 +1,6 @@
-namespace TaskHive.Spaces.Domain;
+using TaskHive.Spaces.Domain.ValueObjects;
+
+namespace TaskHive.Spaces.Domain.Aggregates;
 
 public sealed class UserProfile
 {
@@ -6,7 +8,7 @@ public sealed class UserProfile
     {
     }
 
-    public Guid Id { get; private set; }
+    public UserProfileId Id { get; private set; }
 
     public string ExternalId { get; private set; } = null!;
 
@@ -18,7 +20,7 @@ public sealed class UserProfile
 
     public static UserProfile Create(string externalId, string? name, string? email, DateTimeOffset now) => new()
     {
-        Id = Guid.CreateVersion7(now),
+        Id = new UserProfileId(Guid.CreateVersion7(now)),
         ExternalId = externalId,
         Name = name,
         Email = email,

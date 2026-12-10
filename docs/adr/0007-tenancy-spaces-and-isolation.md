@@ -26,6 +26,13 @@ TaskHive is a modular monolith (ADR-0001). Every module owns a DbContext and a s
 - `Space`: the tenant.
 - `SpaceMembership`: a user in a space with a role, `Owner`, `Admin` or `Member`, stored as a string.
 
+### Typed IDs
+
+- IDs are value objects: `readonly record struct` wrappers around a `Guid`.
+- `SpaceId` lives in SharedKernel (`ValueObjects/`), because every module's space-scoped rows carry it. Module-specific IDs, such as `UserProfileId`, live in their module's `Domain/ValueObjects`.
+- EF Core value converters store them as `uniqueidentifier`. `SpaceScopedDbContext` registers the one for `SpaceId`.
+- Contracts and the HTTP API keep plain `Guid`s.
+
 ### The space comes from the route, never the body
 
 - Space-scoped endpoints live under `/api/v1/spaces/{spaceId}`.
@@ -38,7 +45,7 @@ TaskHive is a modular monolith (ADR-0001). Every module owns a DbContext and a s
 Every module's DbContext derives from `SpaceScopedDbContext` in `src/BuildingBlocks/TaskHive.Persistence`, which adds two things:
 
 - **A named query filter, `Space`,** on every entity that implements `ISpaceScoped` (SharedKernel). It is `SpaceId == SpaceContext.SpaceId`.
-  - Outside a space route the current space is null, and the filter returns nothing, so it fails closed.
+  - Outside a space route there is no current space. The filter then compares with an empty `SpaceId`, which no row has, so it fails closed.
   - A query that must cross spaces opts out with `IgnoreQueryFilters(["Space"])`. Today that's only the two user-centric lookups in the Spaces module, the membership check and "my spaces", because `SpaceMembership` is itself space-scoped.
 - **A write guard** on `SaveChanges`:
   - It stamps the current space on every added `ISpaceScoped` entity.
