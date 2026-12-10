@@ -10,6 +10,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../Modules/Habits/TaskHive.Habits.Infrastructure/TaskHive.Habits.Infrastructure.csproj" />
+    <ProjectReference Include="../../Modules/Spaces/TaskHive.Spaces.Infrastructure/TaskHive.Spaces.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>

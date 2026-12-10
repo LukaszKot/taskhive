@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../../BuildingBlocks/TaskHive.Persistence/TaskHive.Persistence.csproj" />
+    <ProjectReference Include="../TaskHive.Spaces.Application/TaskHive.Spaces.Application.csproj" />
+  </ItemGroup>
+
+</Project>
