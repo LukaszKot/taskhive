@@ -6,6 +6,7 @@ interface Me {
   id: string
   name: string | null
   email: string | null
+  spaces: { id: string; name: string; role: string }[]
 }
 
 function App() {
@@ -46,11 +47,21 @@ function useMe(): Me | undefined {
         scopes: [authConfig().apiScope],
         account,
       })
-      const response = await fetch(`${apiBaseUrl()}/api/v1/me`, {
-        headers: { Authorization: `Bearer ${accessToken}` },
-      })
-      if (response.ok && !cancelled) {
-        setMe((await response.json()) as Me)
+      const headers = { Authorization: `Bearer ${accessToken}` }
+      let response = await fetch(`${apiBaseUrl()}/api/v1/me`, { headers })
+      if (!response.ok) {
+        return
+      }
+      let me = (await response.json()) as Me
+      if (me.spaces.length === 0) {
+        response = await fetch(`${apiBaseUrl()}/api/v1/me`, { method: 'POST', headers })
+        if (!response.ok) {
+          return
+        }
+        me = (await response.json()) as Me
+      }
+      if (!cancelled) {
+        setMe(me)
       }
     })()
     return () => {

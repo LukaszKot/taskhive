@@ -5,6 +5,8 @@ using Microsoft.AspNetCore.DataProtection;
 
 using TaskHive.Api;
 using TaskHive.Habits.Infrastructure;
+using TaskHive.SharedKernel;
+using TaskHive.Spaces.Infrastructure;
 
 const string ApiUserPolicy = "ApiUser";
 
@@ -14,8 +16,12 @@ builder.Configuration["ConnectionStrings:TaskHive"] =
 
 // Keys stay in memory until PA-105 persists them to Blob Storage.
 builder.Services.AddDataProtection().SetApplicationName("TaskHive");
+builder.Services.AddControllers();
 builder.Services.AddHealthChecks();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<SpaceContext>();
 builder.Services.AddHabitsModule(builder.Configuration);
+builder.Services.AddSpacesModule(builder.Configuration);
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
@@ -49,10 +55,6 @@ app.UseAuthorization();
 
 app.MapHealthChecks("/health");
 
-var api = app.MapGroup("/api/v1").RequireAuthorization(ApiUserPolicy);
-api.MapGet("/me", (ClaimsPrincipal user) =>
-    new Me(user.FindFirstValue("oid")!, user.FindFirstValue("name"), user.FindFirstValue("email")));
+app.MapControllers().RequireAuthorization(ApiUserPolicy);
 
 app.Run();
-
-internal sealed record Me(string Id, string? Name, string? Email);
