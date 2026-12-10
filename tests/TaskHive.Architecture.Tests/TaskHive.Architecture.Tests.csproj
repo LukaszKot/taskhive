@@ -13,6 +13,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/BuildingBlocks/TaskHive.SharedKernel/TaskHive.SharedKernel.csproj" />
     <ProjectReference Include="../../src/Modules/Habits/TaskHive.Habits.Infrastructure/TaskHive.Habits.Infrastructure.csproj" />
+    <ProjectReference Include="../../src/Modules/Spaces/TaskHive.Spaces.Infrastructure/TaskHive.Spaces.Infrastructure.csproj" />
   </ItemGroup>
 
   <ItemGroup>

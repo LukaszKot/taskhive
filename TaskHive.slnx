@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/" />
   <Folder Name="/src/BuildingBlocks/">
+    <Project Path="src/BuildingBlocks/TaskHive.Persistence/TaskHive.Persistence.csproj" />
     <Project Path="src/BuildingBlocks/TaskHive.SharedKernel/TaskHive.SharedKernel.csproj" />
   </Folder>
   <Folder Name="/src/Hosts/">
@@ -13,8 +14,15 @@
     <Project Path="src/Modules/Habits/TaskHive.Habits.Domain/TaskHive.Habits.Domain.csproj" />
     <Project Path="src/Modules/Habits/TaskHive.Habits.Infrastructure/TaskHive.Habits.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/Spaces/">
+    <Project Path="src/Modules/Spaces/TaskHive.Spaces.Application/TaskHive.Spaces.Application.csproj" />
+    <Project Path="src/Modules/Spaces/TaskHive.Spaces.Contracts/TaskHive.Spaces.Contracts.csproj" />
+    <Project Path="src/Modules/Spaces/TaskHive.Spaces.Domain/TaskHive.Spaces.Domain.csproj" />
+    <Project Path="src/Modules/Spaces/TaskHive.Spaces.Infrastructure/TaskHive.Spaces.Infrastructure.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/TaskHive.IntegrationTests/TaskHive.IntegrationTests.csproj" />
     <Project Path="tests/TaskHive.Architecture.Tests/TaskHive.Architecture.Tests.csproj" />
+    <Project Path="tests/TaskHive.Spaces.UnitTests/TaskHive.Spaces.UnitTests.csproj" />
   </Folder>
 </Solution>

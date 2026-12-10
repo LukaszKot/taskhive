@@ -29,18 +29,18 @@ TaskHive is a modular monolith (ADR-0001). Every module owns a DbContext and a s
 ### The space comes from the route, never the body
 
 - Space-scoped endpoints live under `/api/v1/spaces/{spaceId}`.
-- An endpoint filter on that group looks up the caller's membership by `oid` and `spaceId`, through `ISpaceMembership` in `TaskHive.Spaces.Contracts`.
+- An endpoint filter on that group looks up the caller's membership by `oid` and `spaceId`, through `ISpaces` in `TaskHive.Spaces.Contracts`.
 - **Not a member, or no such space: 404.** The two look the same, so a caller can't learn which space IDs exist.
-- A member gets the verified space ID in the scoped `ISpaceContext` (SharedKernel). Nothing else sets it, and no request body is read for it.
+- For a member, the filter enters the verified space ID into the scoped `SpaceContext` (SharedKernel). No request body is read for it. The only other caller of `SpaceContext.Enter` is onboarding, for the space it has just created. A request can't enter a second space.
 
 ### Global query filters and a write guard, in every module
 
-`src/BuildingBlocks/TaskHive.Persistence` gives each module's DbContext two things:
+Every module's DbContext derives from `SpaceScopedDbContext` in `src/BuildingBlocks/TaskHive.Persistence`, which adds two things:
 
-- **A named query filter, `Space`,** on every entity that implements `ISpaceScoped` (SharedKernel). It is `SpaceId == ISpaceContext.SpaceId`.
+- **A named query filter, `Space`,** on every entity that implements `ISpaceScoped` (SharedKernel). It is `SpaceId == SpaceContext.SpaceId`.
   - Outside a space route the current space is null, and the filter returns nothing, so it fails closed.
   - A query that must cross spaces opts out with `IgnoreQueryFilters(["Space"])`. Today that's only the two user-centric lookups in the Spaces module, the membership check and "my spaces", because `SpaceMembership` is itself space-scoped.
-- **`SpaceScopeInterceptor`,** which runs on `SaveChanges`:
+- **A write guard** on `SaveChanges`:
   - It stamps the current space on every added `ISpaceScoped` entity.
   - It refuses to modify or delete one from another space.
 
@@ -58,7 +58,7 @@ The filter and the interceptor apply by type, so a new module's tables are cover
 
 - Removing a space deletes its rows, not tombstones (spec: "Removing a space deletes all its data").
 - Every module with space-scoped tables registers an `ISpaceDataEraser` (SharedKernel). It deletes that module's rows for the space with `ExecuteDelete` and `IgnoreQueryFilters`.
-- `SpaceDeleter` in the Spaces module runs all the erasers, then deletes the memberships and the space last.
+- `ISpaces.DeleteAsync` in the Spaces module runs all the erasers, then deletes the memberships and the space last.
 - There is no transaction across the modules' DbContexts. If a delete fails partway, the space still exists, and running the delete again finishes it.
 - PA-112 exposes it as the owner-only `DELETE /api/v1/spaces/{spaceId}`.
 
@@ -103,7 +103,7 @@ The filter and the interceptor apply by type, so a new module's tables are cover
 
 ### Negative
 - Hard delete has no HTTP test until PA-112 adds the endpoint.
-- Every module's DbContext has to apply the filter and the interceptor. Forgetting to do so is a review item, not a build error.
+- Every module's DbContext has to derive from `SpaceScopedDbContext` and call `base.OnModelCreating` last. Forgetting either is a review item, not a build error.
 
 ### Risks
 - **A module forgets its eraser.** Its rows would outlive the space. PA-112's delete test should check every module's tables for the deleted space.

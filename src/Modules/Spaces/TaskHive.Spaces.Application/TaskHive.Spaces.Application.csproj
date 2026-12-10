@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="../TaskHive.Spaces.Domain/TaskHive.Spaces.Domain.csproj" />
+    <ProjectReference Include="../TaskHive.Spaces.Contracts/TaskHive.Spaces.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>

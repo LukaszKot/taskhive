@@ -5,6 +5,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../../../BuildingBlocks/TaskHive.Persistence/TaskHive.Persistence.csproj" />
     <ProjectReference Include="../TaskHive.Habits.Application/TaskHive.Habits.Application.csproj" />
   </ItemGroup>
 
