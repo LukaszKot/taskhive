@@ -9,6 +9,8 @@ using TaskHive.Habits.Infrastructure;
 const string ApiUserPolicy = "ApiUser";
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Configuration["ConnectionStrings:TaskHive"] =
+    SqlConnectionDefaults.WithMinimumConnectTimeout(builder.Configuration.GetConnectionString("TaskHive"));
 
 // Keys stay in memory until PA-105 persists them to Blob Storage.
 builder.Services.AddDataProtection().SetApplicationName("TaskHive");
