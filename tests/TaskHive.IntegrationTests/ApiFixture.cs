@@ -5,7 +5,6 @@ using System.Text.Json.Serialization;
 
 using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
-using DotNet.Testcontainers.Images;
 using DotNet.Testcontainers.Networks;
 
 using Microsoft.Data.SqlClient;
@@ -29,7 +28,6 @@ public sealed class ApiFixture : IAsyncLifetime
     private const int ApiPort = 8080;
 
     private readonly INetwork network;
-    private readonly IFutureDockerImage apiImage;
     private readonly IContainer issuer;
     private readonly MsSqlContainer sqlServer;
     private IContainer? api;
@@ -49,10 +47,6 @@ public sealed class ApiFixture : IAsyncLifetime
             .WithNetwork(network)
             .WithNetworkAliases(SqlServerAlias)
             .WithCreateParameterModifier(parameters => parameters.User = "root")
-            .Build();
-        apiImage = new ImageFromDockerfileBuilder()
-            .WithDockerfileDirectory(CommonDirectoryPath.GetGitDirectory(), string.Empty)
-            .WithDockerfile("src/Hosts/TaskHive.Api/Dockerfile")
             .Build();
     }
 
@@ -78,7 +72,10 @@ public sealed class ApiFixture : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         await network.CreateAsync();
-        await Task.WhenAll(issuer.StartAsync(), sqlServer.StartAsync(), apiImage.CreateAsync());
+        var startIssuer = issuer.StartAsync();
+        var startSqlServer = sqlServer.StartAsync();
+        var apiImage = await SharedApiImage.GetAsync();
+        await Task.WhenAll(startIssuer, startSqlServer);
         await CreateDatabaseAsync();
 
         var connectionString = new SqlConnectionStringBuilder(sqlServer.GetConnectionString())
@@ -125,7 +122,6 @@ public sealed class ApiFixture : IAsyncLifetime
 
         await issuer.DisposeAsync();
         await sqlServer.DisposeAsync();
-        await apiImage.DisposeAsync();
         await network.DisposeAsync();
     }
 
