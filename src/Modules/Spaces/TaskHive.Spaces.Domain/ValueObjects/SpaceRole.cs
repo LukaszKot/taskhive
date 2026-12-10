@@ -1,4 +1,4 @@
-namespace TaskHive.Spaces.Domain;
+namespace TaskHive.Spaces.Domain.ValueObjects;
 
 public enum SpaceRole
 {

@@ -2,8 +2,10 @@ using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 using TaskHive.SharedKernel;
+using TaskHive.SharedKernel.ValueObjects;
 using TaskHive.Spaces.Contracts;
-using TaskHive.Spaces.Domain;
+using TaskHive.Spaces.Domain.Aggregates;
+using TaskHive.Spaces.Domain.ValueObjects;
 using TaskHive.Spaces.Infrastructure.Persistence;
 
 using static TaskHive.Persistence.SpaceScopedDbContext;
@@ -20,14 +22,15 @@ internal sealed class SpacesService(
     {
         var spaces = await MySpaces(externalUserId).ToListAsync(cancellationToken);
 
-        return spaces.Select(s => new MySpace(s.Id, s.Name, s.Role.ToString())).ToList();
+        return spaces.Select(ToMySpace).ToList();
     }
 
     public async Task<MySpace?> FindMySpaceAsync(string externalUserId, Guid spaceId, CancellationToken cancellationToken)
     {
-        var space = await MySpaces(externalUserId).SingleOrDefaultAsync(s => s.Id == spaceId, cancellationToken);
+        var id = new SpaceId(spaceId);
+        var space = await MySpaces(externalUserId).SingleOrDefaultAsync(s => s.Id == id, cancellationToken);
 
-        return space is null ? null : new MySpace(space.Id, space.Name, space.Role.ToString());
+        return space is null ? null : ToMySpace(space);
     }
 
     public async Task OnboardAsync(string externalUserId, string? name, string? email, CancellationToken cancellationToken)
@@ -54,15 +57,17 @@ internal sealed class SpacesService(
 
     public async Task DeleteAsync(Guid spaceId, CancellationToken cancellationToken)
     {
+        var id = new SpaceId(spaceId);
+
         foreach (var eraser in erasers)
         {
-            await eraser.EraseAsync(spaceId, cancellationToken);
+            await eraser.EraseAsync(id, cancellationToken);
         }
 
         await db.Memberships.IgnoreQueryFilters([SpaceFilter])
-            .Where(m => m.SpaceId == spaceId)
+            .Where(m => m.SpaceId == id)
             .ExecuteDeleteAsync(cancellationToken);
-        await db.Spaces.Where(s => s.Id == spaceId).ExecuteDeleteAsync(cancellationToken);
+        await db.Spaces.Where(s => s.Id == id).ExecuteDeleteAsync(cancellationToken);
     }
 
     private IQueryable<SpaceRow> MySpaces(string externalUserId) =>
@@ -73,9 +78,11 @@ internal sealed class SpacesService(
         orderby space.CreatedAt
         select new SpaceRow { Id = space.Id, Name = space.Name, Role = membership.Role };
 
+    private static MySpace ToMySpace(SpaceRow space) => new(space.Id.Value, space.Name, space.Role.ToString());
+
     private sealed class SpaceRow
     {
-        public required Guid Id { get; init; }
+        public required SpaceId Id { get; init; }
 
         public required string Name { get; init; }
 
