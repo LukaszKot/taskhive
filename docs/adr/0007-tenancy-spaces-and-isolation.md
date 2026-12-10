@@ -29,7 +29,7 @@ TaskHive is a modular monolith (ADR-0001). Every module owns a DbContext and a s
 ### The space comes from the route, never the body
 
 - Space-scoped endpoints live under `/api/v1/spaces/{spaceId}`.
-- An endpoint filter on that group looks up the caller's membership by `oid` and `spaceId`, through `ISpaces` in `TaskHive.Spaces.Contracts`.
+- `SpaceMembershipFilter`, an action filter on every controller under that route, looks up the caller's membership by `oid` and `spaceId`, through `ISpaces` in `TaskHive.Spaces.Contracts`.
 - **Not a member, or no such space: 404.** The two look the same, so a caller can't learn which space IDs exist.
 - For a member, the filter enters the verified space ID into the scoped `SpaceContext` (SharedKernel). No request body is read for it. The only other caller of `SpaceContext.Enter` is onboarding, for the space it has just created. A request can't enter a second space.
 
