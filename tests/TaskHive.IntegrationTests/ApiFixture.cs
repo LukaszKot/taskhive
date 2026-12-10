@@ -48,6 +48,7 @@ public sealed class ApiFixture : IAsyncLifetime
         sqlServer = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest")
             .WithNetwork(network)
             .WithNetworkAliases(SqlServerAlias)
+            .WithCreateParameterModifier(parameters => parameters.User = "root")
             .Build();
         apiImage = new ImageFromDockerfileBuilder()
             .WithDockerfileDirectory(CommonDirectoryPath.GetGitDirectory(), string.Empty)
