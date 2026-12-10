@@ -20,7 +20,6 @@ builder.Services.AddDataProtection().SetApplicationName("TaskHive");
 builder.Services.AddHealthChecks();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<SpaceContext>();
-builder.Services.AddScoped<SpaceMembershipFilter>();
 builder.Services.AddHabitsModule(builder.Configuration);
 builder.Services.AddSpacesModule(builder.Configuration);
 
