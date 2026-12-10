@@ -17,6 +17,9 @@ vi.mock('@azure/msal-react', () => ({
   useMsal: () => ({ instance: msal.instance, accounts: msal.accounts }),
 }))
 
+const ada = { id: 'ada-id', name: 'Ada Lovelace', email: 'ada@example.test' }
+const personal = { id: 'space-id', name: 'Personal', role: 'Owner' }
+
 beforeEach(() => {
   vi.stubEnv('VITE_API_BASE_URL', 'https://api.example.test')
   vi.stubEnv('VITE_AUTH_CLIENT_ID', 'web-client-id')
@@ -52,7 +55,7 @@ it('shows the signed-in user from the API', async () => {
   msal.isAuthenticated = true
   msal.instance.acquireTokenSilent.mockResolvedValue({ accessToken: 'token' })
   const fetch = vi.fn().mockResolvedValue(
-    new Response(JSON.stringify({ id: 'ada-id', name: 'Ada Lovelace', email: 'ada@example.test' })),
+    new Response(JSON.stringify({ ...ada, spaces: [personal] })),
   )
   vi.stubGlobal('fetch', fetch)
 
@@ -66,6 +69,37 @@ it('shows the signed-in user from the API', async () => {
   expect(fetch).toHaveBeenCalledWith('https://api.example.test/api/v1/me', {
     headers: { Authorization: 'Bearer token' },
   })
+})
+
+it('creates the personal space when the user has none', async () => {
+  msal.isAuthenticated = true
+  msal.instance.acquireTokenSilent.mockResolvedValue({ accessToken: 'token' })
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(new Response(JSON.stringify({ ...ada, spaces: [] })))
+    .mockResolvedValueOnce(new Response(JSON.stringify({ ...ada, spaces: [personal] })))
+  vi.stubGlobal('fetch', fetch)
+
+  render(<App />)
+
+  expect(await screen.findByText('Signed in as Ada Lovelace')).toBeDefined()
+  expect(fetch).toHaveBeenCalledTimes(2)
+  expect(fetch).toHaveBeenLastCalledWith('https://api.example.test/api/v1/me', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer token' },
+  })
+})
+
+it('does not create a space when the user has one', async () => {
+  msal.isAuthenticated = true
+  msal.instance.acquireTokenSilent.mockResolvedValue({ accessToken: 'token' })
+  const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({ ...ada, spaces: [personal] })))
+  vi.stubGlobal('fetch', fetch)
+
+  render(<App />)
+
+  expect(await screen.findByText('Signed in as Ada Lovelace')).toBeDefined()
+  expect(fetch).toHaveBeenCalledTimes(1)
 })
 
 it('signs out', () => {

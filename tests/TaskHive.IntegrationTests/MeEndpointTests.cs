@@ -39,7 +39,79 @@ public class MeEndpointTests(ApiFixture fixture) : IClassFixture<ApiFixture>
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var me = await response.Content.ReadFromJsonAsync<Me>(TestContext.Current.CancellationToken);
-        Assert.Equal(new Me(ApiFixture.UserId, ApiFixture.UserName, ApiFixture.UserEmail), me);
+        Assert.Equal(ApiFixture.UserId, me!.Id);
+        Assert.Equal(ApiFixture.UserName, me.Name);
+        Assert.Equal(ApiFixture.UserEmail, me.Email);
+    }
+
+    [Fact]
+    public async Task Get_before_onboarding_returns_no_spaces_and_creates_none()
+    {
+        using var client = await fixture.CreateClientForAsync(NewUserId());
+
+        var first = await GetMeAsync(client);
+        var second = await GetMeAsync(client);
+
+        Assert.Empty(first.Spaces);
+        Assert.Empty(second.Spaces);
+    }
+
+    [Fact]
+    public async Task Post_creates_a_personal_space_owned_by_the_user()
+    {
+        using var client = await fixture.CreateClientForAsync(NewUserId());
+
+        var response = await client.PostAsync("/api/v1/me", null, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var posted = await response.Content.ReadFromJsonAsync<Me>(TestContext.Current.CancellationToken);
+        var space = Assert.Single(posted!.Spaces);
+        Assert.Equal("Personal", space.Name);
+        Assert.Equal("Owner", space.Role);
+        Assert.Equal(posted.Spaces, (await GetMeAsync(client)).Spaces);
+    }
+
+    [Fact]
+    public async Task Post_again_keeps_the_one_space()
+    {
+        using var client = await fixture.CreateClientForAsync(NewUserId());
+
+        var first = await PostMeAsync(client);
+        var second = await PostMeAsync(client);
+
+        Assert.Equal(Assert.Single(first.Spaces), Assert.Single(second.Spaces));
+    }
+
+    [Fact]
+    public async Task Concurrent_posts_create_one_space()
+    {
+        var userId = NewUserId();
+        var clients = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => fixture.CreateClientForAsync(userId)));
+
+        await Task.WhenAll(clients.Select(PostMeAsync));
+
+        Assert.Single((await GetMeAsync(clients[0])).Spaces);
+        foreach (var client in clients)
+        {
+            client.Dispose();
+        }
+    }
+
+    [Fact]
+    public async Task Post_ignores_a_body()
+    {
+        using var client = await fixture.CreateClientForAsync(NewUserId());
+        var otherSpaceId = Guid.NewGuid();
+
+        var response = await client.PostAsJsonAsync(
+            "/api/v1/me",
+            new { spaces = new[] { new { id = otherSpaceId, name = "Injected", role = "Owner" } } },
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var space = Assert.Single((await GetMeAsync(client)).Spaces);
+        Assert.NotEqual(otherSpaceId, space.Id);
+        Assert.Equal("Personal", space.Name);
     }
 
     [Fact]
@@ -58,6 +130,8 @@ public class MeEndpointTests(ApiFixture fixture) : IClassFixture<ApiFixture>
             Assert.Single(response.Headers.GetValues("Access-Control-Allow-Origin")));
     }
 
+    private static string NewUserId() => Guid.NewGuid().ToString();
+
     private async Task<HttpResponseMessage> GetMeAsync(string token)
     {
         using var client = fixture.CreateClient();
@@ -66,5 +140,18 @@ public class MeEndpointTests(ApiFixture fixture) : IClassFixture<ApiFixture>
         return await client.GetAsync("/api/v1/me", TestContext.Current.CancellationToken);
     }
 
-    private sealed record Me(string Id, string Name, string Email);
+    private static async Task<Me> GetMeAsync(HttpClient client) =>
+        (await client.GetFromJsonAsync<Me>("/api/v1/me", TestContext.Current.CancellationToken))!;
+
+    private static async Task<Me> PostMeAsync(HttpClient client)
+    {
+        var response = await client.PostAsync("/api/v1/me", null, TestContext.Current.CancellationToken);
+        response.EnsureSuccessStatusCode();
+
+        return (await response.Content.ReadFromJsonAsync<Me>(TestContext.Current.CancellationToken))!;
+    }
+
+    private sealed record Me(string Id, string Name, string Email, IReadOnlyList<MySpace> Spaces);
+
+    private sealed record MySpace(Guid Id, string Name, string Role);
 }
