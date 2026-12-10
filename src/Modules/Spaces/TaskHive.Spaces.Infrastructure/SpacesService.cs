@@ -71,7 +71,14 @@ internal sealed class SpacesService(
         join space in db.Spaces on membership.SpaceId equals space.Id
         where profile.ExternalId == externalUserId
         orderby space.CreatedAt
-        select new SpaceRow(space.Id, space.Name, membership.Role);
+        select new SpaceRow { Id = space.Id, Name = space.Name, Role = membership.Role };
 
-    private sealed record SpaceRow(Guid Id, string Name, SpaceRole Role);
+    private sealed class SpaceRow
+    {
+        public required Guid Id { get; init; }
+
+        public required string Name { get; init; }
+
+        public required SpaceRole Role { get; init; }
+    }
 }
