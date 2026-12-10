@@ -6,7 +6,6 @@ using Microsoft.AspNetCore.DataProtection;
 using TaskHive.Api;
 using TaskHive.Habits.Infrastructure;
 using TaskHive.SharedKernel;
-using TaskHive.Spaces.Contracts;
 using TaskHive.Spaces.Infrastructure;
 
 const string ApiUserPolicy = "ApiUser";
@@ -17,6 +16,7 @@ builder.Configuration["ConnectionStrings:TaskHive"] =
 
 // Keys stay in memory until PA-105 persists them to Blob Storage.
 builder.Services.AddDataProtection().SetApplicationName("TaskHive");
+builder.Services.AddControllers();
 builder.Services.AddHealthChecks();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<SpaceContext>();
@@ -55,31 +55,6 @@ app.UseAuthorization();
 
 app.MapHealthChecks("/health");
 
-var api = app.MapGroup("/api/v1").RequireAuthorization(ApiUserPolicy);
-api.MapGet("/me", MeAsync);
-api.MapPost("/me", async (ClaimsPrincipal user, ISpaces spaces, CancellationToken cancellationToken) =>
-{
-    await spaces.OnboardAsync(
-        user.FindFirstValue("oid")!, user.FindFirstValue("name"), user.FindFirstValue("email"), cancellationToken);
-
-    return await MeAsync(user, spaces, cancellationToken);
-});
-
-var space = api.MapGroup("/spaces/{spaceId:guid}").AddEndpointFilter<SpaceMembershipFilter>();
-space.MapGet("/", async (Guid spaceId, ClaimsPrincipal user, ISpaces spaces, CancellationToken cancellationToken) =>
-    await spaces.FindMySpaceAsync(user.FindFirstValue("oid")!, spaceId, cancellationToken));
+app.MapControllers().RequireAuthorization(ApiUserPolicy);
 
 app.Run();
-
-static async Task<Me> MeAsync(ClaimsPrincipal user, ISpaces spaces, CancellationToken cancellationToken)
-{
-    var oid = user.FindFirstValue("oid")!;
-
-    return new Me(
-        oid,
-        user.FindFirstValue("name"),
-        user.FindFirstValue("email"),
-        await spaces.GetMySpacesAsync(oid, cancellationToken));
-}
-
-internal sealed record Me(string Id, string? Name, string? Email, IReadOnlyList<MySpace> Spaces);
