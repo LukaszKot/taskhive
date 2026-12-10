@@ -1,7 +1,7 @@
 # ADR-0007: Tenancy: the space from the route, global query filters, client-driven onboarding, per-module hard delete
 
 **Date**: 2026-12-10
-**Status**: proposed
+**Status**: accepted
 **Deciders**: Łukasz Kot (with Claude Code)
 **Jira**: PA-108
 
