@@ -36,7 +36,7 @@ TaskHive is a modular monolith (ADR-0001). Every module owns a DbContext and a s
 ### The space comes from the route, never the body
 
 - Space-scoped endpoints live under `/api/v1/spaces/{spaceId}`.
-- `SpaceMembershipFilter`, an action filter on every controller under that route, looks up the caller's membership by `oid` and `spaceId`, through `ISpaces` in `TaskHive.Spaces.Contracts`.
+- `SpaceMembershipFilter`, an action filter on every controller under that route, looks up the caller's membership by `oid` and `spaceId`, with `FindMySpaceQuery` from `TaskHive.Spaces.Contracts`, sent through Mediator (ADR-0008).
 - **Not a member, or no such space: 404.** The two look the same, so a caller can't learn which space IDs exist.
 - For a member, the filter enters the verified space ID into the scoped `SpaceContext` (SharedKernel). No request body is read for it. The only other caller of `SpaceContext.Enter` is onboarding, for the space it has just created. A request can't enter a second space.
 
@@ -65,7 +65,7 @@ The filter and the interceptor apply by type, so a new module's tables are cover
 
 - Removing a space deletes its rows, not tombstones (spec: "Removing a space deletes all its data").
 - Every module with space-scoped tables registers an `ISpaceDataEraser` (SharedKernel). It deletes that module's rows for the space with `ExecuteDelete` and `IgnoreQueryFilters`.
-- `ISpaces.DeleteAsync` in the Spaces module runs all the erasers, then deletes the memberships and the space last.
+- `DeleteSpaceCommand`, handled in the Spaces module, runs all the erasers, then deletes the memberships and the space last.
 - There is no transaction across the modules' DbContexts. If a delete fails partway, the space still exists, and running the delete again finishes it.
 - PA-112 exposes it as the owner-only `DELETE /api/v1/spaces/{spaceId}`.
 
