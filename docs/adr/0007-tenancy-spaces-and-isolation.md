@@ -65,7 +65,7 @@ The filter and the interceptor apply by type, so a new module's tables are cover
 
 - Removing a space deletes its rows, not tombstones (spec: "Removing a space deletes all its data").
 - Every module with space-scoped tables registers an `ISpaceDataEraser` (SharedKernel). It deletes that module's rows for the space with `ExecuteDelete` and `IgnoreQueryFilters`.
-- `DeleteSpaceCommand`, handled in the Spaces module, runs all the erasers, then deletes the memberships and the space last.
+- `DeleteSpaceCommand`, handled in the Spaces module, runs all the erasers, then deletes the space. Its memberships go with it through the `ON DELETE CASCADE` foreign key. The space isn't an eraser of its own, because it must be deleted last: while it exists, its owner keeps their membership and can retry a delete that failed partway.
 - There is no transaction across the modules' DbContexts. If a delete fails partway, the space still exists, and running the delete again finishes it.
 - PA-112 exposes it as the owner-only `DELETE /api/v1/spaces/{spaceId}`.
 

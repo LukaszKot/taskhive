@@ -6,8 +6,6 @@ using TaskHive.SharedKernel;
 using TaskHive.SharedKernel.ValueObjects;
 using TaskHive.Spaces.Contracts;
 
-using static TaskHive.Persistence.SpaceScopedDbContext;
-
 namespace TaskHive.Spaces.Application.Commands;
 
 public sealed class DeleteSpaceHandler(ISpacesDbContext db, IEnumerable<ISpaceDataEraser> erasers)
@@ -22,9 +20,6 @@ public sealed class DeleteSpaceHandler(ISpacesDbContext db, IEnumerable<ISpaceDa
             await eraser.EraseAsync(spaceId, cancellationToken);
         }
 
-        await db.Memberships.IgnoreQueryFilters([SpaceFilter])
-            .Where(m => m.SpaceId == spaceId)
-            .ExecuteDeleteAsync(cancellationToken);
         await db.Spaces.Where(s => s.Id == spaceId).ExecuteDeleteAsync(cancellationToken);
 
         return Unit.Value;
