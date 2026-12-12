@@ -1,7 +1,7 @@
 # ADR-0008: Commands and queries through Mediator, with handlers in each module's Application layer
 
 **Date**: 2026-12-12
-**Status**: proposed
+**Status**: accepted
 **Deciders**: Łukasz Kot (with Claude Code)
 **Jira**: PA-108
 
