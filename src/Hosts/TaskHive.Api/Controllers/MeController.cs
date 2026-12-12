@@ -1,3 +1,5 @@
+using Mediator;
+
 using Microsoft.AspNetCore.Mvc;
 
 using TaskHive.Spaces.Contracts;
@@ -5,16 +7,16 @@ using TaskHive.Spaces.Contracts;
 namespace TaskHive.Api.Controllers;
 
 [Route("api/v1/me")]
-public sealed class MeController(ISpaces spaces) : ApiControllerBase
+public sealed class MeController(ISender sender) : ApiControllerBase
 {
     [HttpGet]
     public async Task<Me> GetAsync(CancellationToken cancellationToken) =>
-        new(UserId, UserName, UserEmail, await spaces.GetMySpacesAsync(UserId, cancellationToken));
+        new(UserId, UserName, UserEmail, await sender.Send(new GetMySpacesQuery(UserId), cancellationToken));
 
     [HttpPost]
     public async Task<Me> OnboardAsync(CancellationToken cancellationToken)
     {
-        await spaces.OnboardAsync(UserId, UserName, UserEmail, cancellationToken);
+        await sender.Send(new OnboardCommand(UserId, UserName, UserEmail), cancellationToken);
 
         return await GetAsync(cancellationToken);
     }

@@ -1,3 +1,5 @@
+using Mediator;
+
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 
@@ -8,13 +10,13 @@ using TaskHive.Spaces.Contracts;
 
 namespace TaskHive.Api;
 
-internal sealed class SpaceMembershipFilter(ISpaces spaces, SpaceContext spaceContext) : IAsyncActionFilter
+internal sealed class SpaceMembershipFilter(ISender sender, SpaceContext spaceContext) : IAsyncActionFilter
 {
     public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
     {
         var controller = (ApiControllerBase)context.Controller;
         if (!Guid.TryParse(context.RouteData.Values["spaceId"]?.ToString(), out var spaceId)
-            || await spaces.FindMySpaceAsync(controller.UserId, spaceId, context.HttpContext.RequestAborted) is null)
+            || await sender.Send(new FindMySpaceQuery(controller.UserId, spaceId), context.HttpContext.RequestAborted) is null)
         {
             context.Result = new NotFoundResult();
             return;

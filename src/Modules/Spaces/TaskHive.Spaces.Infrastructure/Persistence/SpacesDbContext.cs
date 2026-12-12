@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 
 using TaskHive.Persistence;
 using TaskHive.SharedKernel;
+using TaskHive.Spaces.Application;
 using TaskHive.Spaces.Domain.Aggregates;
 using TaskHive.Spaces.Domain.Entities;
 using TaskHive.Spaces.Domain.ValueObjects;
@@ -9,7 +10,7 @@ using TaskHive.Spaces.Domain.ValueObjects;
 namespace TaskHive.Spaces.Infrastructure.Persistence;
 
 public sealed class SpacesDbContext(DbContextOptions<SpacesDbContext> options, SpaceContext spaceContext)
-    : SpaceScopedDbContext(options, spaceContext)
+    : SpaceScopedDbContext(options, spaceContext), ISpacesDbContext
 {
     public const string Schema = "spaces";
 
