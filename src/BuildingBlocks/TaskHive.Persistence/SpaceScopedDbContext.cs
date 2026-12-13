@@ -8,7 +8,7 @@ using TaskHive.SharedKernel.ValueObjects;
 
 namespace TaskHive.Persistence;
 
-public abstract class SpaceScopedDbContext(DbContextOptions options, SpaceContext spaceContext) : DbContext(options)
+public abstract class SpaceScopedDbContext(DbContextOptions options, SpaceContext spaceContext) : DbContext(options), IUnitOfWork
 {
     public const string SpaceFilter = "Space";
 

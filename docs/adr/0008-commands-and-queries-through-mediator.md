@@ -1,7 +1,7 @@
 # ADR-0008: Commands and queries through Mediator, with handlers in each module's Application layer
 
 **Date**: 2026-12-12
-**Status**: accepted
+**Status**: accepted; the unit-of-work amendment of 2026-12-13 is proposed
 **Deciders**: Łukasz Kot (with Claude Code)
 **Jira**: PA-108
 
@@ -18,9 +18,20 @@ ADR-0001 gives each module Domain, Application, Infrastructure and Contracts pro
 - **Use cases are commands and queries** dispatched through [Mediator](https://github.com/martinothamar/Mediator) (`Mediator.Abstractions` and `Mediator.SourceGenerator` 3.x, MIT).
 - **Messages live in the module's Contracts project:** `ICommand`, `ICommand<T>` and `IQuery<T>` records such as `OnboardCommand` and `FindMySpaceQuery`. They are the module's public API for the host and for other modules, and they carry primitives (`Guid`, `string`), not domain types.
 - **Handlers live in the module's Application project,** under `Commands/` and `Queries/`. They're public, because the source generator runs in the host and must see them.
-- **Handlers reach the database through an interface Application defines,** such as `ISpacesDbContext` with its `DbSet`s and `SaveChangesAsync`. The module's DbContext in Infrastructure implements it, and the module registers it.
+- **Handlers reach the database through an interface Application defines,** such as `ISpacesDbContext` with its `DbSet`s. The module's DbContext in Infrastructure implements it, and the module registers it.
   - Application depends on EF Core and `TaskHive.Persistence`, never on a database provider.
   - Provider-specific error handling uses provider-neutral checks. For example, onboarding re-reads after a failed insert instead of matching SQL error numbers.
+
+### Unit of work (amendment, 2026-12-13)
+
+- **Handlers don't call `SaveChangesAsync`.** `UnitOfWorkBehavior` in the host is a pipeline behavior for **commands only** (`where TMessage : IBaseCommand`). After the handler returns, it saves every `IUnitOfWork` in the request scope.
+- `IUnitOfWork` (SharedKernel) is implemented by `SpaceScopedDbContext`, so by every module's DbContext. Each module registers its DbContext as one.
+- **Queries never save.**
+- Saving happens when the command's `Send` returns, not at the end of the HTTP request. A query sent after a command in the same request, such as `POST /me` returning the caller's spaces, sees the saved data. Work that doesn't come over HTTP, like a future queue consumer, gets the same behavior.
+- **Exception: a handler that must react to a failed save saves explicitly.**
+  - `OnboardHandler` saves itself, because concurrent first sign-ins race on the unique `ExternalId`. On a conflict it re-reads, then clears its change tracker, so the behavior's save that follows does nothing.
+  - Any new explicit save needs the same justification in review.
+- **The saves aren't atomic across modules.** If a command changes two modules and the second save fails, the first has already committed. Every command touches one module today. A command that spans modules, or PA-257's outbox, will need a shared transaction, which this behavior is the place for.
 
 ### Host
 
@@ -58,7 +69,7 @@ A module with use cases adds its Contracts and Application assemblies to `Assemb
 
 ### Positive
 - One small handler per use case, and controllers depend only on `ISender`.
-- Cross-cutting concerns (validation, logging, transactions) can later be added once as pipeline behaviors.
+- Cross-cutting concerns live in pipeline behaviors: saving does already (`UnitOfWorkBehavior`), and validation, logging and transactions can join it.
 - A message without a handler fails the build, not a request.
 
 ### Negative

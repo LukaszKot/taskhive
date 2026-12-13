@@ -35,6 +35,8 @@ public sealed class OnboardHandler(ISpacesDbContext db, SpaceContext spaceContex
             {
                 throw;
             }
+
+            db.ChangeTracker.Clear();
         }
 
         return Unit.Value;

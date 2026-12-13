@@ -30,6 +30,7 @@ builder.Services.AddMediator((MediatorOptions options) =>
 {
     options.ServiceLifetime = ServiceLifetime.Scoped;
     options.Assemblies = [typeof(OnboardCommand), typeof(OnboardHandler)];
+    options.PipelineBehaviors = [typeof(UnitOfWorkBehavior<,>)];
 });
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
