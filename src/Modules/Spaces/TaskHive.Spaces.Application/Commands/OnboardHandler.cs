@@ -13,7 +13,7 @@ public sealed class OnboardHandler(ISpacesDbContext db, SpaceContext spaceContex
 {
     public async ValueTask<Unit> Handle(OnboardCommand command, CancellationToken cancellationToken)
     {
-        if (await ProfileExistsAsync(command.ExternalUserId, cancellationToken))
+        if (await db.UserProfiles.AsNoTracking().AnyAsync(p => p.ExternalId == command.ExternalUserId, cancellationToken))
         {
             return Unit.Value;
         }
@@ -25,23 +25,6 @@ public sealed class OnboardHandler(ISpacesDbContext db, SpaceContext spaceContex
         db.UserProfiles.Add(profile);
         db.Spaces.Add(space);
 
-        try
-        {
-            await db.SaveChangesAsync(cancellationToken);
-        }
-        catch (DbUpdateException)
-        {
-            if (!await ProfileExistsAsync(command.ExternalUserId, CancellationToken.None))
-            {
-                throw;
-            }
-
-            db.ChangeTracker.Clear();
-        }
-
         return Unit.Value;
     }
-
-    private Task<bool> ProfileExistsAsync(string externalUserId, CancellationToken cancellationToken) =>
-        db.UserProfiles.AsNoTracking().AnyAsync(p => p.ExternalId == externalUserId, cancellationToken);
 }

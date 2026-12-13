@@ -4,4 +4,8 @@
     <PackageReference Include="Mediator.Abstractions" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="../../../BuildingBlocks/TaskHive.SharedKernel/TaskHive.SharedKernel.csproj" />
+  </ItemGroup>
+
 </Project>

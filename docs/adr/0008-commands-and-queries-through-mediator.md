@@ -20,7 +20,7 @@ ADR-0001 gives each module Domain, Application, Infrastructure and Contracts pro
 - **Handlers live in the module's Application project,** under `Commands/` and `Queries/`. They're public, because the source generator runs in the host and must see them.
 - **Handlers reach the database through an interface Application defines,** such as `ISpacesDbContext` with its `DbSet`s. The module's DbContext in Infrastructure implements it, and the module registers it.
   - Application depends on EF Core and `TaskHive.Persistence`, never on a database provider.
-  - Provider-specific error handling uses provider-neutral checks. For example, onboarding re-reads after a failed insert instead of matching SQL error numbers.
+  - Error handling stays provider-neutral. For example, onboarding's unique-key race is handled by retrying the command (see Unit of work), not by matching SQL error numbers.
 
 ### Unit of work (amendment, 2026-12-13)
 
@@ -28,9 +28,9 @@ ADR-0001 gives each module Domain, Application, Infrastructure and Contracts pro
 - `IUnitOfWork` (SharedKernel) is implemented by `SpaceScopedDbContext`, so by every module's DbContext. Each module registers its DbContext as one.
 - **Queries never save.**
 - Saving happens when the command's `Send` returns, not at the end of the HTTP request. A query sent after a command in the same request, such as `POST /me` returning the caller's spaces, sees the saved data. Work that doesn't come over HTTP, like a future queue consumer, gets the same behavior.
-- **Exception: a handler that must react to a failed save saves explicitly.**
-  - `OnboardHandler` saves itself, because concurrent first sign-ins race on the unique `ExternalId`. On a conflict it re-reads, then clears its change tracker, so the behavior's save that follows does nothing.
-  - Any new explicit save needs the same justification in review.
+- **Races on a unique key: opt-in retry.** A command that may lose such a race implements `IIdempotentCommand` (SharedKernel). If saving such a command throws `DbUpdateException`, the behavior discards every unit's tracked changes (`IUnitOfWork.DiscardChanges`), runs the handler **once more** and saves again. The handler must be written so that its second run sees the winner's data and does nothing.
+  - `OnboardCommand` is the first. Concurrent first sign-ins race on the unique `ExternalId`; on the retry, the profile exists and onboarding returns without changes.
+  - Commands that aren't marked fail on a conflict, as before.
 - **The saves aren't atomic across modules.** If a command changes two modules and the second save fails, the first has already committed. Every command touches one module today. A command that spans modules, or PA-257's outbox, will need a shared transaction, which this behavior is the place for.
 
 ### Host

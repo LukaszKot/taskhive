@@ -31,6 +31,8 @@ public abstract class SpaceScopedDbContext(DbContextOptions options, SpaceContex
         return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
 
+    public void DiscardChanges() => ChangeTracker.Clear();
+
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder) =>
         configurationBuilder.Properties<SpaceId>().HaveConversion<SpaceIdConverter>();
 

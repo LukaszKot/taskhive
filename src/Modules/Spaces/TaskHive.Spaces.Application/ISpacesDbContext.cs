@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.ChangeTracking;
 
 using TaskHive.SharedKernel;
 using TaskHive.Spaces.Domain.Aggregates;
@@ -14,6 +13,4 @@ public interface ISpacesDbContext : IUnitOfWork
     DbSet<Space> Spaces { get; }
 
     DbSet<SpaceMembership> Memberships { get; }
-
-    ChangeTracker ChangeTracker { get; }
 }
