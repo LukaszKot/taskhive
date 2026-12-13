@@ -10,7 +10,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../src/Modules/Spaces/TaskHive.Spaces.Domain/TaskHive.Spaces.Domain.csproj" />
+    <ProjectReference Include="../TaskHive.Spaces.Domain/TaskHive.Spaces.Domain.csproj" />
   </ItemGroup>
 
   <ItemGroup>
