@@ -21,6 +21,8 @@ builder.Configuration["ConnectionStrings:TaskHive"] =
 // Keys stay in memory until PA-105 persists them to Blob Storage.
 builder.Services.AddDataProtection().SetApplicationName("TaskHive");
 builder.Services.AddControllers();
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<UniqueConstraintConflictHandler>();
 builder.Services.AddHealthChecks();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<SpaceContext>();
@@ -59,6 +61,7 @@ if (args is ["migrate"])
     return;
 }
 
+app.UseExceptionHandler();
 app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();

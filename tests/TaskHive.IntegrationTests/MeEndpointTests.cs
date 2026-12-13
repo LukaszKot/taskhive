@@ -83,12 +83,25 @@ public class MeEndpointTests(ApiFixture fixture) : IClassFixture<ApiFixture>
     }
 
     [Fact]
-    public async Task Concurrent_posts_create_one_space()
+    public async Task Concurrent_posts_create_one_space_and_report_conflicts()
     {
         var userId = NewUserId();
         var clients = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => fixture.CreateClientForAsync(userId)));
 
-        await Task.WhenAll(clients.Select(PostMeAsync));
+        var responses = await Task.WhenAll(clients.Select(client =>
+        {
+            var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/me");
+            request.Headers.Add("Origin", ApiFixture.AllowedOrigin);
+            return client.SendAsync(request, TestContext.Current.CancellationToken);
+        }));
+
+        Assert.All(responses, response => Assert.Contains(response.StatusCode, new[] { HttpStatusCode.OK, HttpStatusCode.Conflict }));
+        Assert.Contains(responses, response => response.StatusCode == HttpStatusCode.OK);
+        foreach (var conflict in responses.Where(response => response.StatusCode == HttpStatusCode.Conflict))
+        {
+            Assert.Equal("application/problem+json", conflict.Content.Headers.ContentType?.MediaType);
+            Assert.Equal(ApiFixture.AllowedOrigin, Assert.Single(conflict.Headers.GetValues("Access-Control-Allow-Origin")));
+        }
 
         Assert.Single((await GetMeAsync(clients[0])).Spaces);
         foreach (var client in clients)

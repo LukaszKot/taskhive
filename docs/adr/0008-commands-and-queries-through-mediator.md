@@ -20,7 +20,7 @@ ADR-0001 gives each module Domain, Application, Infrastructure and Contracts pro
 - **Handlers live in the module's Application project,** under `Commands/` and `Queries/`. They're public, because the source generator runs in the host and must see them.
 - **Handlers reach the database through an interface Application defines,** such as `ISpacesDbContext` with its `DbSet`s. The module's DbContext in Infrastructure implements it, and the module registers it.
   - Application depends on EF Core and `TaskHive.Persistence`, never on a database provider.
-  - Error handling stays provider-neutral. For example, onboarding's unique-key race is handled by retrying the command (see Unit of work), not by matching SQL error numbers.
+  - Application stays provider-neutral. SQL Server error numbers are matched only in the host (see Unit of work).
 
 ### Unit of work (amendment, 2026-12-13)
 
@@ -28,9 +28,9 @@ ADR-0001 gives each module Domain, Application, Infrastructure and Contracts pro
 - `IUnitOfWork` (SharedKernel) is implemented by `SpaceScopedDbContext`, so by every module's DbContext. Each module registers its DbContext as one.
 - **Queries never save.**
 - Saving happens when the command's `Send` returns, not at the end of the HTTP request. A query sent after a command in the same request, such as `POST /me` returning the caller's spaces, sees the saved data. Work that doesn't come over HTTP, like a future queue consumer, gets the same behavior.
-- **Races on a unique key: opt-in retry.** A command that may lose such a race implements `IIdempotentCommand` (SharedKernel). If saving such a command throws `DbUpdateException`, the behavior discards every unit's tracked changes (`IUnitOfWork.DiscardChanges`), runs the handler **once more** and saves again. The handler must be written so that its second run sees the winner's data and does nothing.
-  - `OnboardCommand` is the first. Concurrent first sign-ins race on the unique `ExternalId`; on the retry, the profile exists and onboarding returns without changes.
-  - Commands that aren't marked fail on a conflict, as before.
+- **Handlers never save, and lost races on a unique key surface as 409 Conflict.** `UniqueConstraintConflictHandler`, an ASP.NET Core `IExceptionHandler` in the host, turns a `DbUpdateException` caused by a unique-index violation (SQL Server errors 2601 and 2627) into **409** with a ProblemDetails body. Other database errors stay 500, so bugs aren't disguised as conflicts.
+  - The client decides what a conflict means. For `POST /api/v1/me`, a concurrent first sign-in has already created the profile and space, so the web app re-reads `GET /api/v1/me`.
+  - The exception handler runs before CORS in the middleware order, and the conflict response keeps its `Access-Control-Allow-Origin` header, so the browser can read the 409. The integration tests check both.
 - **The saves aren't atomic across modules.** If a command changes two modules and the second save fails, the first has already committed. Every command touches one module today. A command that spans modules, or PA-257's outbox, will need a shared transaction, which this behavior is the place for.
 
 ### Host

@@ -58,7 +58,7 @@ The filter and the interceptor apply by type, so a new module's tables are cover
 - `GET /api/v1/me` never writes. It returns the caller's `oid`, name, email and spaces with their roles, and `spaces: []` before onboarding.
 - `POST /api/v1/me` takes no body. If the caller has no profile, it creates the profile and a space named "Personal" with the caller as Owner, in one `SaveChanges`. It then returns the same body as `GET`.
   - Calling it again changes nothing.
-  - When several first sign-ins race (web and iPhone), the unique index on `ExternalId` lets one insert win. The others re-read.
+  - When several first sign-ins race (web and iPhone), the unique index on `ExternalId` lets one insert win. The others get **409 Conflict** (ADR-0008) and re-read `GET /api/v1/me`.
 - Clients call `GET /me` after sign-in and `POST /me` when `spaces` is empty.
 
 ### Hard delete through each module

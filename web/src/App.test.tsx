@@ -90,6 +90,25 @@ it('creates the personal space when the user has none', async () => {
   })
 })
 
+it('reads the space created by a concurrent sign-in when creating it conflicts', async () => {
+  msal.isAuthenticated = true
+  msal.instance.acquireTokenSilent.mockResolvedValue({ accessToken: 'token' })
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(new Response(JSON.stringify({ ...ada, spaces: [] })))
+    .mockResolvedValueOnce(new Response(null, { status: 409 }))
+    .mockResolvedValueOnce(new Response(JSON.stringify({ ...ada, spaces: [personal] })))
+  vi.stubGlobal('fetch', fetch)
+
+  render(<App />)
+
+  expect(await screen.findByText('Signed in as Ada Lovelace')).toBeDefined()
+  expect(fetch).toHaveBeenCalledTimes(3)
+  expect(fetch).toHaveBeenLastCalledWith('https://api.example.test/api/v1/me', {
+    headers: { Authorization: 'Bearer token' },
+  })
+})
+
 it('does not create a space when the user has one', async () => {
   msal.isAuthenticated = true
   msal.instance.acquireTokenSilent.mockResolvedValue({ accessToken: 'token' })

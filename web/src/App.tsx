@@ -55,6 +55,9 @@ function useMe(): Me | undefined {
       let me = (await response.json()) as Me
       if (me.spaces.length === 0) {
         response = await fetch(`${apiBaseUrl()}/api/v1/me`, { method: 'POST', headers })
+        if (response.status === 409) {
+          response = await fetch(`${apiBaseUrl()}/api/v1/me`, { headers })
+        }
         if (!response.ok) {
           return
         }
