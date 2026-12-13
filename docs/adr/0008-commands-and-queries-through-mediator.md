@@ -1,7 +1,7 @@
 # ADR-0008: Commands and queries through Mediator, with handlers in each module's Application layer
 
 **Date**: 2026-12-12
-**Status**: accepted (amended 2026-12-13: unit of work, queries and read models); the results amendment of 2026-12-13 is proposed
+**Status**: accepted (amended 2026-12-13: unit of work, queries and read models, results)
 **Deciders**: Łukasz Kot (with Claude Code)
 **Jira**: PA-108
 
