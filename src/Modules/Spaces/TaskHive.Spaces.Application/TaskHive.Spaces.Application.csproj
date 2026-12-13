@@ -8,6 +8,7 @@
     <ProjectReference Include="../../../BuildingBlocks/TaskHive.Persistence/TaskHive.Persistence.csproj" />
     <ProjectReference Include="../TaskHive.Spaces.Domain/TaskHive.Spaces.Domain.csproj" />
     <ProjectReference Include="../TaskHive.Spaces.Contracts/TaskHive.Spaces.Contracts.csproj" />
+    <ProjectReference Include="../TaskHive.Spaces.ReadModels/TaskHive.Spaces.ReadModels.csproj" />
   </ItemGroup>
 
 </Project>

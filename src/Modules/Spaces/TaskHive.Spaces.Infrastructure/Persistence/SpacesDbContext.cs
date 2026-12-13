@@ -6,11 +6,12 @@ using TaskHive.Spaces.Application;
 using TaskHive.Spaces.Domain.Aggregates;
 using TaskHive.Spaces.Domain.Entities;
 using TaskHive.Spaces.Domain.ValueObjects;
+using TaskHive.Spaces.ReadModels;
 
 namespace TaskHive.Spaces.Infrastructure.Persistence;
 
 public sealed class SpacesDbContext(DbContextOptions<SpacesDbContext> options, SpaceContext spaceContext)
-    : SpaceScopedDbContext(options, spaceContext), ISpacesDbContext
+    : SpaceScopedDbContext(options, spaceContext), ISpacesDbContext, ISpacesReadContext
 {
     public const string Schema = "spaces";
 
@@ -19,6 +20,12 @@ public sealed class SpacesDbContext(DbContextOptions<SpacesDbContext> options, S
     public DbSet<Space> Spaces => Set<Space>();
 
     public DbSet<SpaceMembership> Memberships => Set<SpaceMembership>();
+
+    IQueryable<UserProfile> ISpacesReadContext.UserProfiles => UserProfiles.AsNoTracking();
+
+    IQueryable<Space> ISpacesReadContext.Spaces => Spaces.AsNoTracking();
+
+    IQueryable<SpaceMembership> ISpacesReadContext.Memberships => Memberships.AsNoTracking();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {

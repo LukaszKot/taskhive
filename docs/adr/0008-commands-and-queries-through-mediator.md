@@ -1,7 +1,7 @@
 # ADR-0008: Commands and queries through Mediator, with handlers in each module's Application layer
 
 **Date**: 2026-12-12
-**Status**: accepted; the unit-of-work amendment of 2026-12-13 is proposed
+**Status**: accepted; the unit-of-work and read-models amendments of 2026-12-13 are proposed
 **Deciders**: Łukasz Kot (with Claude Code)
 **Jira**: PA-108
 
@@ -21,6 +21,16 @@ ADR-0001 gives each module Domain, Application, Infrastructure and Contracts pro
 - **Handlers reach the database through an interface Application defines,** such as `ISpacesDbContext` with its `DbSet`s. The module's DbContext in Infrastructure implements it, and the module registers it.
   - Application depends on EF Core and `TaskHive.Persistence`, never on a database provider.
   - Application stays provider-neutral. SQL Server error numbers are matched only in the host (see Unit of work).
+
+### Queries and read models (amendment, 2026-12-13)
+
+- **A query handler holds its EF Core query inline,** against `I<Module>DbContext`.
+- **A query used in more than one place moves into a provider** in the module's **`TaskHive.<Module>.ReadModels`** project. This is an optional fifth project next to Domain, extending ADR-0001's four.
+  - A provider is a class that returns `IQueryable<…>` of a read model, such as `MySpacesProvider.For(externalUserId)` returning `IQueryable<MySpaceReadModel>`. Handlers compose on it (filter, page, materialize) and map read models to Contracts types.
+  - ReadModels holds the providers and the read-model types they project to.
+  - Providers read through **`I<Module>ReadContext`**, defined in ReadModels: `IQueryable` properties only. The module's DbContext implements it explicitly with `AsNoTracking()`, so a provider can't track or save anything.
+  - ReadModels references Domain, SharedKernel and `TaskHive.Persistence`. Application references ReadModels. The module's Infrastructure registers the read context and the providers.
+  - `TaskHive.Architecture.Tests` enforces that ReadModels depends on neither Application, Infrastructure nor Contracts.
 
 ### Unit of work (amendment, 2026-12-13)
 
