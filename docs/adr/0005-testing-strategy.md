@@ -1,7 +1,7 @@
 # ADR-0005: Testing strategy: domain unit tests, architecture tests, one integration tests project, UI tests, E2E
 
 **Date**: 2026-12-08
-**Status**: accepted
+**Status**: accepted (amended 2026-12-13: unit-test location)
 **Deciders**: Łukasz Kot (with Claude Code)
 **Jira**: PA-356
 
@@ -26,7 +26,7 @@ Five layers. Each one has one place in the repo and one job.
 
 ### 1. Unit tests
 
-- One project per module, `tests/TaskHive.<Module>.UnitTests` (first: `TaskHive.Habits.UnitTests`).
+- One project per module, `src/Modules/<Module>/TaskHive.<Module>.UnitTests`, next to the module's other projects (first: `TaskHive.Spaces.UnitTests`). *Amended 2026-12-13: this was `tests/TaskHive.<Module>.UnitTests`. Module tests now live with their module; `tests/` keeps only the cross-module projects, `TaskHive.Architecture.Tests` and `TaskHive.IntegrationTests`. `.dockerignore` keeps unit test projects out of the API image's build context.*
 - Each one tests that module's Domain only, entirely in memory: no database, no host, no Docker.
 - The first ticket that adds domain code to a module creates its project.
 

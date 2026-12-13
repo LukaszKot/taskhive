@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../../BuildingBlocks/TaskHive.Persistence/TaskHive.Persistence.csproj" />
+    <ProjectReference Include="../TaskHive.Spaces.Domain/TaskHive.Spaces.Domain.csproj" />
+  </ItemGroup>
+
+</Project>

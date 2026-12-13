@@ -25,15 +25,11 @@ public sealed class SqlServerFixture : IAsyncLifetime
             .WithNetworkAliases(SqlServerAlias)
             .WithCreateParameterModifier(parameters => parameters.User = "root")
             .Build();
-        ApiImage = new ImageFromDockerfileBuilder()
-            .WithDockerfileDirectory(CommonDirectoryPath.GetGitDirectory(), string.Empty)
-            .WithDockerfile("src/Hosts/TaskHive.Api/Dockerfile")
-            .Build();
     }
 
     public INetwork Network => network;
 
-    public IFutureDockerImage ApiImage { get; }
+    public IFutureDockerImage ApiImage { get; private set; } = null!;
 
     // For the tests, from the host.
     public string ConnectionString => sqlServer.GetConnectionString();
@@ -49,13 +45,14 @@ public sealed class SqlServerFixture : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         await network.CreateAsync();
-        await Task.WhenAll(sqlServer.StartAsync(), ApiImage.CreateAsync());
+        var startSqlServer = sqlServer.StartAsync();
+        ApiImage = await SharedApiImage.GetAsync();
+        await startSqlServer;
     }
 
     public async ValueTask DisposeAsync()
     {
         await sqlServer.DisposeAsync();
-        await ApiImage.DisposeAsync();
         await network.DisposeAsync();
     }
 }

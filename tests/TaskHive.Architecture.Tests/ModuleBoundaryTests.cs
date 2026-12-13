@@ -9,7 +9,7 @@ namespace TaskHive.Architecture.Tests;
 public class ModuleBoundaryTests
 {
     private const string SharedKernel = "TaskHive.SharedKernel";
-    private static readonly string[] Layers = ["Domain", "Application", "Infrastructure", "Contracts"];
+    private static readonly string[] Layers = ["Domain", "ReadModels", "Application", "Infrastructure", "Contracts"];
 
     private static readonly string[] TaskHiveAssemblies = Directory
         .GetFiles(AppContext.BaseDirectory, "TaskHive.*.dll")
@@ -33,6 +33,21 @@ public class ModuleBoundaryTests
         var domain = $"TaskHive.{module}.Domain";
 
         AssertNoDependency(domain, TaskHiveAssemblies.Except([domain, SharedKernel]));
+    }
+
+    [Theory]
+    [MemberData(nameof(Modules))]
+    public void ReadModels_depend_on_neither_Application_Infrastructure_nor_Contracts(string module)
+    {
+        var readModels = $"TaskHive.{module}.ReadModels";
+        if (!ModuleAssemblies.Contains(readModels))
+        {
+            return;
+        }
+
+        AssertNoDependency(
+            readModels,
+            [$"TaskHive.{module}.Application", $"TaskHive.{module}.Infrastructure", $"TaskHive.{module}.Contracts"]);
     }
 
     [Theory]
