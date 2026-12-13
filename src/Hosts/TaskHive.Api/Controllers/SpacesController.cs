@@ -11,6 +11,6 @@ namespace TaskHive.Api.Controllers;
 public sealed class SpacesController(ISender sender) : ApiControllerBase
 {
     [HttpGet]
-    public async Task<MySpace?> GetAsync(Guid spaceId, CancellationToken cancellationToken) =>
-        await sender.Send(new FindMySpaceQuery(UserId, spaceId), cancellationToken);
+    public async Task<ActionResult<MySpace>> GetAsync(Guid spaceId, CancellationToken cancellationToken) =>
+        ToActionResult(await sender.Send(new FindMySpaceQuery(UserId, spaceId), cancellationToken));
 }

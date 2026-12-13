@@ -14,9 +14,15 @@ internal sealed class SpaceMembershipFilter(ISender sender, SpaceContext spaceCo
 {
     public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
     {
+        if (!Guid.TryParse(context.RouteData.Values["spaceId"]?.ToString(), out var spaceId))
+        {
+            context.Result = new NotFoundResult();
+            return;
+        }
+
         var controller = (ApiControllerBase)context.Controller;
-        if (!Guid.TryParse(context.RouteData.Values["spaceId"]?.ToString(), out var spaceId)
-            || await sender.Send(new FindMySpaceQuery(controller.UserId, spaceId), context.HttpContext.RequestAborted) is null)
+        var space = await sender.Send(new FindMySpaceQuery(controller.UserId, spaceId), context.HttpContext.RequestAborted);
+        if (!space.IsSuccess)
         {
             context.Result = new NotFoundResult();
             return;

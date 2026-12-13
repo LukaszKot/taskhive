@@ -1,7 +1,7 @@
 # ADR-0008: Commands and queries through Mediator, with handlers in each module's Application layer
 
 **Date**: 2026-12-12
-**Status**: accepted (amended 2026-12-13: unit of work, queries and read models)
+**Status**: accepted (amended 2026-12-13: unit of work, queries and read models); the results amendment of 2026-12-13 is proposed
 **Deciders**: Łukasz Kot (with Claude Code)
 **Jira**: PA-108
 
@@ -31,6 +31,14 @@ ADR-0001 gives each module Domain, Application, Infrastructure and Contracts pro
   - Providers read through **`I<Module>ReadContext`**, defined in ReadModels: `IQueryable` properties only. The module's DbContext implements it explicitly with `AsNoTracking()`, so a provider can't track or save anything.
   - ReadModels references Domain, SharedKernel and `TaskHive.Persistence`. Application references ReadModels. The module's Infrastructure registers the read context and the providers.
   - `TaskHive.Architecture.Tests` enforces that ReadModels depends on neither Application, Infrastructure nor Contracts.
+
+### Results (amendment, 2026-12-13)
+
+- **A handler whose use case can fail in an expected way returns `Result<T>`** (SharedKernel `Results/`). Examples are "not found", and later things like "validation failed" or "not allowed". A result is either a value or an `Error(ErrorType, Description)`, with implicit conversions from both, so a handler just returns the value or `Error.NotFound(...)`.
+- **Handlers that can't fail** keep plain return types: `GetMySpacesQuery` returns a list, and commands without outcomes return `Unit`.
+- **`ErrorType` grows with use cases.** It starts with `NotFound` only, and a new kind is added together with the first handler that needs it and its HTTP mapping.
+- **Controllers turn a result into a response with `ApiControllerBase.ToActionResult`:** success is 200 with the value, and an error is a ProblemDetails response with the mapped status (`NotFound` is 404).
+- **Exceptions stay for the unexpected.** A lost unique-key race is still an exception mapped to 409 (see Unit of work), because no handler can see it coming.
 
 ### Unit of work (amendment, 2026-12-13)
 
