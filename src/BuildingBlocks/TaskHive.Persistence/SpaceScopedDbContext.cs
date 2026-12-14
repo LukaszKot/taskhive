@@ -4,6 +4,7 @@ using System.Reflection;
 using Microsoft.EntityFrameworkCore;
 
 using TaskHive.SharedKernel;
+using TaskHive.SharedKernel.Sync;
 using TaskHive.SharedKernel.ValueObjects;
 
 namespace TaskHive.Persistence;
@@ -35,8 +36,11 @@ public abstract class SpaceScopedDbContext(DbContextOptions options, SpaceContex
         return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
 
-    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder) =>
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
         configurationBuilder.Properties<SpaceId>().HaveConversion<SpaceIdConverter>();
+        configurationBuilder.Properties<FieldClocks>().HaveConversion<FieldClocksConverter>();
+    }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -55,6 +59,18 @@ public abstract class SpaceScopedDbContext(DbContextOptions options, SpaceContex
                 entity);
 
             modelBuilder.Entity(type).HasQueryFilter(SpaceFilter, filter);
+        }
+
+        foreach (var type in spaceScopedTypes.Where(type => typeof(ISynced).IsAssignableFrom(type)))
+        {
+            var builder = modelBuilder.Entity(type);
+            builder.Property<ulong>(ChangeSeq).IsRowVersion();
+            builder.HasIndex(nameof(ISynced.SpaceId), ChangeSeq);
+
+            var entity = Expression.Parameter(type, "entity");
+            builder.HasQueryFilter(
+                NotDeletedFilter,
+                Expression.Lambda(Expression.Not(Expression.Property(entity, nameof(ISynced.IsDeleted))), entity));
         }
     }
 

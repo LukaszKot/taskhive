@@ -30,6 +30,7 @@ public abstract class ApiControllerBase : ControllerBase
     private static int StatusCodeFor(ErrorType type) => type switch
     {
         ErrorType.NotFound => StatusCodes.Status404NotFound,
+        ErrorType.Validation => StatusCodes.Status400BadRequest,
         _ => throw new ArgumentOutOfRangeException(nameof(type), type, null),
     };
 }
