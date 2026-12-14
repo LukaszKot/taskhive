@@ -9,6 +9,8 @@ public class CrossSpaceIsolationTests(ApiFixture fixture) : IClassFixture<ApiFix
     public static TheoryData<string, string, string?> SpaceEndpoints => new()
     {
         { "GET", "/api/v1/spaces/{spaceId}", null },
+        { "GET", "/api/v1/spaces/{spaceId}/sync/pull", null },
+        { "POST", "/api/v1/spaces/{spaceId}/sync/push", """{ "mutations": [] }""" },
     };
 
     [Theory]
@@ -73,6 +75,7 @@ public class CrossSpaceIsolationTests(ApiFixture fixture) : IClassFixture<ApiFix
         {
             Content = body is null ? null : new StringContent(body, Encoding.UTF8, "application/json"),
         };
+        request.Headers.Add("TaskHive-Sync-Protocol", "1");
 
         return client.SendAsync(request, TestContext.Current.CancellationToken);
     }

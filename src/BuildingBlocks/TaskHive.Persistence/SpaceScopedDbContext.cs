@@ -12,6 +12,10 @@ public abstract class SpaceScopedDbContext(DbContextOptions options, SpaceContex
 {
     public const string SpaceFilter = "Space";
 
+    public const string NotDeletedFilter = "NotDeleted";
+
+    public const string ChangeSeq = "ChangeSeq";
+
     private static readonly PropertyInfo CurrentSpaceIdProperty =
         typeof(SpaceScopedDbContext).GetProperty(nameof(CurrentSpaceId), BindingFlags.Instance | BindingFlags.NonPublic)!;
 

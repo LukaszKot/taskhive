@@ -1,0 +1,146 @@
+{
+  "version": 1,
+  "ordering": [
+    { "name": "milliseconds decide first", "earlier": "001797238800000:00009:web", "later": "001797238800001:00000:phone" },
+    { "name": "counter decides within one millisecond", "earlier": "001797238800000:00001:web", "later": "001797238800000:00002:phone" },
+    { "name": "node decides within one millisecond and counter", "earlier": "001797238800000:00001:phone", "later": "001797238800000:00001:web" },
+    { "name": "node IDs compare ordinally", "earlier": "001797238800000:00001:Web", "later": "001797238800000:00001:phone" }
+  ],
+  "invalidStamps": [
+    "",
+    "1797238800000:00000:web",
+    "001797238800000:0000:web",
+    "001797238800000:00000:",
+    "001797238800000:00000:web:extra",
+    "00179723880000a:00000:web",
+    "001797238800000:00000:web node",
+    "-01797238800000:00000:web"
+  ],
+  "clamping": [
+    { "name": "a stamp within the allowed skew is kept", "now": "2026-12-14T10:00:00Z", "maxSkewSeconds": 300, "stamp": "001797242640000:00003:phone", "expected": "001797242640000:00003:phone" },
+    { "name": "a stamp beyond the allowed skew is clamped to now", "now": "2026-12-14T10:00:00Z", "maxSkewSeconds": 300, "stamp": "001797242760000:00003:phone", "expected": "001797242400000:00003:phone" },
+    { "name": "a stamp in the past is kept", "now": "2026-12-14T10:00:00Z", "maxSkewSeconds": 300, "stamp": "001797238800000:00000:web", "expected": "001797238800000:00000:web" }
+  ],
+  "merges": [
+    {
+      "name": "a new row takes every field",
+      "now": "2026-12-14T10:00:00Z",
+      "maxSkewSeconds": 300,
+      "stored": null,
+      "incoming": { "fields": { "title": { "value": "Call bank", "stamp": "001797238800000:00000:phone" }, "due": { "value": "2026-12-18", "stamp": "001797238800000:00000:phone" } } },
+      "expected": { "deleted": false, "fields": { "title": { "value": "Call bank", "stamp": "001797238800000:00000:phone" }, "due": { "value": "2026-12-18", "stamp": "001797238800000:00000:phone" } } }
+    },
+    {
+      "name": "edits to different fields both survive",
+      "now": "2026-12-14T10:00:00Z",
+      "maxSkewSeconds": 300,
+      "stored": { "deleted": false, "fields": { "title": { "value": "Call the bank", "stamp": "001797239100000:00000:web" }, "due": { "value": null, "stamp": "001797238800000:00000:web" } } },
+      "incoming": { "fields": { "due": { "value": "2026-12-18", "stamp": "001797238800001:00000:phone" } } },
+      "expected": { "deleted": false, "fields": { "title": { "value": "Call the bank", "stamp": "001797239100000:00000:web" }, "due": { "value": "2026-12-18", "stamp": "001797238800001:00000:phone" } } }
+    },
+    {
+      "name": "an older edit to the same field loses",
+      "now": "2026-12-14T10:00:00Z",
+      "maxSkewSeconds": 300,
+      "stored": { "deleted": false, "fields": { "title": { "value": "Call the bank", "stamp": "001797239100000:00000:web" } } },
+      "incoming": { "fields": { "title": { "value": "Call bank", "stamp": "001797238800000:00000:phone" } } },
+      "expected": { "deleted": false, "fields": { "title": { "value": "Call the bank", "stamp": "001797239100000:00000:web" } } }
+    },
+    {
+      "name": "a newer edit to the same field wins",
+      "now": "2026-12-14T10:00:00Z",
+      "maxSkewSeconds": 300,
+      "stored": { "deleted": false, "fields": { "title": { "value": "Call bank", "stamp": "001797238800000:00000:phone" } } },
+      "incoming": { "fields": { "title": { "value": "Call the bank", "stamp": "001797239100000:00000:web" } } },
+      "expected": { "deleted": false, "fields": { "title": { "value": "Call the bank", "stamp": "001797239100000:00000:web" } } }
+    },
+    {
+      "name": "the counter breaks a tie in milliseconds",
+      "now": "2026-12-14T10:00:00Z",
+      "maxSkewSeconds": 300,
+      "stored": { "deleted": false, "fields": { "title": { "value": "A", "stamp": "001797238800000:00002:phone" } } },
+      "incoming": { "fields": { "title": { "value": "B", "stamp": "001797238800000:00001:web" } } },
+      "expected": { "deleted": false, "fields": { "title": { "value": "A", "stamp": "001797238800000:00002:phone" } } }
+    },
+    {
+      "name": "the node breaks a tie in milliseconds and counter",
+      "now": "2026-12-14T10:00:00Z",
+      "maxSkewSeconds": 300,
+      "stored": { "deleted": false, "fields": { "title": { "value": "A", "stamp": "001797238800000:00001:phone" } } },
+      "incoming": { "fields": { "title": { "value": "B", "stamp": "001797238800000:00001:web" } } },
+      "expected": { "deleted": false, "fields": { "title": { "value": "B", "stamp": "001797238800000:00001:web" } } }
+    },
+    {
+      "name": "a replayed edit changes nothing",
+      "now": "2026-12-14T10:00:00Z",
+      "maxSkewSeconds": 300,
+      "stored": { "deleted": false, "fields": { "title": { "value": "B", "stamp": "001797238800000:00001:web" } } },
+      "incoming": { "fields": { "title": { "value": "B", "stamp": "001797238800000:00001:web" } } },
+      "expected": { "deleted": false, "fields": { "title": { "value": "B", "stamp": "001797238800000:00001:web" } } }
+    },
+    {
+      "name": "a newer stamp with the same value still advances the clock",
+      "now": "2026-12-14T10:00:00Z",
+      "maxSkewSeconds": 300,
+      "stored": { "deleted": false, "fields": { "title": { "value": "B", "stamp": "001797238800000:00000:web" } } },
+      "incoming": { "fields": { "title": { "value": "B", "stamp": "001797239100000:00000:phone" } } },
+      "expected": { "deleted": false, "fields": { "title": { "value": "B", "stamp": "001797239100000:00000:phone" } } }
+    },
+    {
+      "name": "a field with no stored clock takes the incoming value",
+      "now": "2026-12-14T10:00:00Z",
+      "maxSkewSeconds": 300,
+      "stored": { "deleted": false, "fields": { "title": { "value": "A", "stamp": "001797239100000:00000:web" } } },
+      "incoming": { "fields": { "body": { "value": "Ask about fees", "stamp": "001797238800000:00000:phone" } } },
+      "expected": { "deleted": false, "fields": { "title": { "value": "A", "stamp": "001797239100000:00000:web" }, "body": { "value": "Ask about fees", "stamp": "001797238800000:00000:phone" } } }
+    },
+    {
+      "name": "a delete wins over an older edit",
+      "now": "2026-12-14T10:00:00Z",
+      "maxSkewSeconds": 300,
+      "stored": { "deleted": false, "fields": { "title": { "value": "A", "stamp": "001797239100000:00000:web" } } },
+      "incoming": { "delete": "001797238800000:00000:phone" },
+      "expected": { "deleted": true, "fields": { "title": { "value": "A", "stamp": "001797239100000:00000:web" } } }
+    },
+    {
+      "name": "a delete wins over a newer edit",
+      "now": "2026-12-14T10:00:00Z",
+      "maxSkewSeconds": 300,
+      "stored": { "deleted": true, "fields": { "title": { "value": "A", "stamp": "001797238800000:00000:web" } } },
+      "incoming": { "fields": { "title": { "value": "B", "stamp": "001797239100000:00000:phone" } } },
+      "expected": { "deleted": true, "fields": { "title": { "value": "A", "stamp": "001797238800000:00000:web" } } }
+    },
+    {
+      "name": "a replayed delete changes nothing",
+      "now": "2026-12-14T10:00:00Z",
+      "maxSkewSeconds": 300,
+      "stored": { "deleted": true, "fields": { "title": { "value": "A", "stamp": "001797238800000:00000:web" } } },
+      "incoming": { "delete": "001797239100000:00000:phone" },
+      "expected": { "deleted": true, "fields": { "title": { "value": "A", "stamp": "001797238800000:00000:web" } } }
+    },
+    {
+      "name": "a delete of an unknown row creates nothing",
+      "now": "2026-12-14T10:00:00Z",
+      "maxSkewSeconds": 300,
+      "stored": null,
+      "incoming": { "delete": "001797238800000:00000:phone" },
+      "expected": null
+    },
+    {
+      "name": "a stamp beyond the allowed skew is clamped before it is stored",
+      "now": "2026-12-14T10:00:00Z",
+      "maxSkewSeconds": 300,
+      "stored": { "deleted": false, "fields": { "title": { "value": "A", "stamp": "001797238800000:00000:web" } } },
+      "incoming": { "fields": { "title": { "value": "B", "stamp": "001797246000000:00000:phone" } } },
+      "expected": { "deleted": false, "fields": { "title": { "value": "B", "stamp": "001797242400000:00000:phone" } } }
+    },
+    {
+      "name": "a clamped stamp loses to a stored stamp that is newer than now",
+      "now": "2026-12-14T10:00:00Z",
+      "maxSkewSeconds": 300,
+      "stored": { "deleted": false, "fields": { "title": { "value": "A", "stamp": "001797242640000:00000:web" } } },
+      "incoming": { "fields": { "title": { "value": "B", "stamp": "001797246000000:00000:phone" } } },
+      "expected": { "deleted": false, "fields": { "title": { "value": "A", "stamp": "001797242640000:00000:web" } } }
+    }
+  ]
+}
