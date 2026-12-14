@@ -11,6 +11,7 @@ using TaskHive.SharedKernel;
 using TaskHive.Spaces.Application.Commands;
 using TaskHive.Spaces.Contracts;
 using TaskHive.Spaces.Infrastructure;
+using TaskHive.Sync;
 
 const string ApiUserPolicy = "ApiUser";
 
@@ -28,10 +29,11 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<SpaceContext>();
 builder.Services.AddHabitsModule(builder.Configuration);
 builder.Services.AddSpacesModule(builder.Configuration);
+builder.Services.AddSync();
 builder.Services.AddMediator((MediatorOptions options) =>
 {
     options.ServiceLifetime = ServiceLifetime.Scoped;
-    options.Assemblies = [typeof(OnboardCommand), typeof(OnboardHandler)];
+    options.Assemblies = [typeof(OnboardCommand), typeof(OnboardHandler), typeof(PullChangesQuery)];
     options.PipelineBehaviors = [typeof(UnitOfWorkBehavior<,>)];
 });
 

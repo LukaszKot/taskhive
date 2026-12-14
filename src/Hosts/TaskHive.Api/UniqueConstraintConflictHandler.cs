@@ -8,7 +8,7 @@ internal sealed class UniqueConstraintConflictHandler(IProblemDetailsService pro
 {
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
-        if (exception is not DbUpdateException { InnerException: SqlException { Number: 2601 or 2627 } })
+        if (exception is not (DbUpdateConcurrencyException or DbUpdateException { InnerException: SqlException { Number: 2601 or 2627 } }))
         {
             return false;
         }

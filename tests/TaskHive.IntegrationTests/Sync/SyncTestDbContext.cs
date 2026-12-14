@@ -1,0 +1,77 @@
+using Microsoft.EntityFrameworkCore;
+
+using TaskHive.Persistence;
+using TaskHive.SharedKernel;
+using TaskHive.SharedKernel.Sync;
+using TaskHive.SharedKernel.ValueObjects;
+using TaskHive.Sync;
+
+namespace TaskHive.IntegrationTests.Sync;
+
+public sealed class SyncTestDbContext(DbContextOptions<SyncTestDbContext> options, SpaceContext spaceContext)
+    : SpaceScopedDbContext(options, spaceContext)
+{
+    public DbSet<TestNote> Notes => Set<TestNote>();
+
+    public DbSet<TestTag> Tags => Set<TestTag>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.HasDefaultSchema("synctest");
+        modelBuilder.Entity<TestNote>().Property(note => note.Id).HasConversion(id => id.Value, value => new TestNoteId(value));
+        modelBuilder.Entity<TestTag>().Property(tag => tag.Id).HasConversion(id => id.Value, value => new TestTagId(value));
+
+        base.OnModelCreating(modelBuilder);
+    }
+}
+
+public readonly record struct TestNoteId(Guid Value);
+
+public readonly record struct TestTagId(Guid Value);
+
+public abstract class TestSyncedEntity : ISynced
+{
+    public SpaceId SpaceId { get; private set; }
+
+    public FieldClocks FieldClocks { get; private set; } = FieldClocks.Empty;
+
+    public bool IsDeleted { get; private set; }
+
+    public DateTimeOffset? DeletedAt { get; private set; }
+
+    public void Stamp(string field, Hlc stamp) => FieldClocks = FieldClocks.With(field, stamp);
+
+    public void MarkDeleted(DateTimeOffset at)
+    {
+        IsDeleted = true;
+        DeletedAt = at;
+    }
+}
+
+public sealed class TestNote(TestNoteId id) : TestSyncedEntity
+{
+    public static readonly SyncTableDefinition<TestNote, TestNoteId> Sync =
+        new SyncTableDefinition<TestNote, TestNoteId>("notes", id => new TestNoteId(id), note => note.Id.Value, id => new TestNote(id))
+            .Field("title", note => note.Title, (note, value) => note.Title = value)
+            .Field("body", note => note.Body, (note, value) => note.Body = value)
+            .Field("due", note => note.Due, (note, value) => note.Due = value);
+
+    public TestNoteId Id { get; private set; } = id;
+
+    public string Title { get; set; } = "";
+
+    public string? Body { get; set; }
+
+    public DateOnly? Due { get; set; }
+}
+
+public sealed class TestTag(TestTagId id) : TestSyncedEntity
+{
+    public static readonly SyncTableDefinition<TestTag, TestTagId> Sync =
+        new SyncTableDefinition<TestTag, TestTagId>("tags", id => new TestTagId(id), tag => tag.Id.Value, id => new TestTag(id))
+            .Field("name", tag => tag.Name, (tag, value) => tag.Name = value);
+
+    public TestTagId Id { get; private set; } = id;
+
+    public string Name { get; set; } = "";
+}

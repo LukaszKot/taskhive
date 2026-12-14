@@ -5,3 +5,4 @@
 docs/
 tests/
 src/Modules/*/*.UnitTests/
+src/BuildingBlocks/*.UnitTests/

@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <PackageReference Include="Mediator.Abstractions" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../TaskHive.Persistence/TaskHive.Persistence.csproj" />
+    <ProjectReference Include="../TaskHive.SharedKernel/TaskHive.SharedKernel.csproj" />
+  </ItemGroup>
+
+</Project>
