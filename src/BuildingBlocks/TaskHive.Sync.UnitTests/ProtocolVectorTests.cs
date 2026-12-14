@@ -92,7 +92,7 @@ public class ProtocolVectorTests
 
     private sealed class InMemoryRow : IMergeTarget
     {
-        private readonly List<(string Field, JsonElement Value, Hlc Stamp)> fields = [];
+        private readonly List<(string Field, JsonElement Value, Hlc Stamp)> _fields = [];
 
         public bool IsDeleted { get; private set; }
 
@@ -106,24 +106,24 @@ public class ProtocolVectorTests
             var row = new InMemoryRow { IsDeleted = stored["deleted"]!.GetValue<bool>() };
             foreach (var (field, change) in stored["fields"]!.AsObject())
             {
-                row.fields.Add((field, JsonSerializer.SerializeToElement(change!["value"]), Hlc.Parse(change["stamp"]!.GetValue<string>())));
+                row._fields.Add((field, JsonSerializer.SerializeToElement(change!["value"]), Hlc.Parse(change["stamp"]!.GetValue<string>())));
             }
 
             return row;
         }
 
-        public Hlc? ClockOf(string field) => fields.Where(f => f.Field == field).Select(f => (Hlc?)f.Stamp).SingleOrDefault();
+        public Hlc? ClockOf(string field) => _fields.Where(f => f.Field == field).Select(f => (Hlc?)f.Stamp).SingleOrDefault();
 
         public void Set(string field, JsonElement value, Hlc stamp)
         {
-            var index = fields.FindIndex(f => f.Field == field);
+            var index = _fields.FindIndex(f => f.Field == field);
             if (index < 0)
             {
-                fields.Add((field, value, stamp));
+                _fields.Add((field, value, stamp));
             }
             else
             {
-                fields[index] = (field, value, stamp);
+                _fields[index] = (field, value, stamp);
             }
         }
 
@@ -132,7 +132,7 @@ public class ProtocolVectorTests
         public JsonNode ToJson() => new JsonObject
         {
             ["deleted"] = IsDeleted,
-            ["fields"] = new JsonObject(fields.Select(f => KeyValuePair.Create<string, JsonNode?>(
+            ["fields"] = new JsonObject(_fields.Select(f => KeyValuePair.Create<string, JsonNode?>(
                 f.Field,
                 new JsonObject { ["value"] = JsonNode.Parse(f.Value.GetRawText()), ["stamp"] = f.Stamp.ToString() }))),
         };

@@ -17,7 +17,7 @@ public class SyncEngineTests(SyncDatabaseFixture fixture) : IClassFixture<SyncDa
     private const string At0910 = "001797239400000:00000:phone";
     private const string At1100 = "001797246000000:00000:phone";
 
-    private readonly SpaceId space = new(Guid.NewGuid());
+    private readonly SpaceId _space = new(Guid.NewGuid());
 
     [Fact]
     public async Task Edits_to_different_fields_by_two_offline_clients_both_survive()
@@ -67,7 +67,7 @@ public class SyncEngineTests(SyncDatabaseFixture fixture) : IClassFixture<SyncDa
         Assert.Contains(deletedFirst, page.Tombstones["notes"]);
         Assert.DoesNotContain(page.Changes.GetValueOrDefault("notes", []), row => row.Id == editedFirst || row.Id == deletedFirst);
 
-        await using var scope = fixture.ScopeFor(space);
+        await using var scope = fixture.ScopeFor(_space);
         var context = scope.ServiceProvider.GetRequiredService<SyncTestDbContext>();
         Assert.False(await context.Notes.AnyAsync(TestContext.Current.CancellationToken));
         var tombstone = await context.Notes.IgnoreQueryFilters([SpaceScopedDbContext.NotDeletedFilter])
@@ -157,7 +157,7 @@ public class SyncEngineTests(SyncDatabaseFixture fixture) : IClassFixture<SyncDa
         await PushAsync(Create(committedBefore, ("title", "before", At0900)));
         var start = await PullAsync(null);
 
-        await using var open = fixture.ScopeFor(space);
+        await using var open = fixture.ScopeFor(_space);
         var openContext = open.ServiceProvider.GetRequiredService<SyncTestDbContext>();
         await using var transaction = await openContext.Database.BeginTransactionAsync(TestContext.Current.CancellationToken);
         openContext.Notes.Add(new TestNote(new TestNoteId(Guid.NewGuid())) { Title = "uncommitted" });
@@ -226,7 +226,7 @@ public class SyncEngineTests(SyncDatabaseFixture fixture) : IClassFixture<SyncDa
         var note = Guid.NewGuid();
         await PushAsync(Create(note, ("title", "A", At0900)));
 
-        await using var stale = fixture.ScopeFor(space);
+        await using var stale = fixture.ScopeFor(_space);
         var staleContext = stale.ServiceProvider.GetRequiredService<SyncTestDbContext>();
         var staleNote = await staleContext.Notes.SingleAsync(n => n.Id == new TestNoteId(note), TestContext.Current.CancellationToken);
         await PushAsync(Edit(note, ("title", "B", At0905)));
@@ -250,7 +250,7 @@ public class SyncEngineTests(SyncDatabaseFixture fixture) : IClassFixture<SyncDa
 
     private static SyncMutation Delete(Guid id, string stamp) => new(Guid.NewGuid(), "notes", id, null, stamp);
 
-    private Task<PushResult> PushAsync(params SyncMutation[] mutations) => PushAsync(space, mutations);
+    private Task<PushResult> PushAsync(params SyncMutation[] mutations) => PushAsync(_space, mutations);
 
     private async Task<PushResult> PushAsync(SpaceId spaceId, params SyncMutation[] mutations)
     {
@@ -263,7 +263,7 @@ public class SyncEngineTests(SyncDatabaseFixture fixture) : IClassFixture<SyncDa
         return result;
     }
 
-    private Task<SyncPage> PullAsync(string? cursor) => PullAsync(space, cursor);
+    private Task<SyncPage> PullAsync(string? cursor) => PullAsync(_space, cursor);
 
     private async Task<SyncPage> PullAsync(SpaceId spaceId, string? cursor)
     {
@@ -275,7 +275,7 @@ public class SyncEngineTests(SyncDatabaseFixture fixture) : IClassFixture<SyncDa
         return result.Value;
     }
 
-    private Task<SyncPage> PullAllAsync() => PullAllAsync(space);
+    private Task<SyncPage> PullAllAsync() => PullAllAsync(_space);
 
     private async Task<SyncPage> PullAllAsync(SpaceId spaceId)
     {
@@ -314,7 +314,7 @@ public class SyncEngineTests(SyncDatabaseFixture fixture) : IClassFixture<SyncDa
 
     private async Task<ulong> ChangeSeqOfAsync(Guid id)
     {
-        await using var scope = fixture.ScopeFor(space);
+        await using var scope = fixture.ScopeFor(_space);
         var context = scope.ServiceProvider.GetRequiredService<SyncTestDbContext>();
 
         return await context.Notes

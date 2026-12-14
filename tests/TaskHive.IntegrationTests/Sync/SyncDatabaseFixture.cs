@@ -16,7 +16,7 @@ public sealed class SyncDatabaseFixture : IAsyncLifetime
 
     private const string Database = "synctest";
 
-    private readonly MsSqlContainer sqlServer = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest")
+    private readonly MsSqlContainer _sqlServer = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest")
         .WithCreateParameterModifier(parameters => parameters.User = "root")
         .Build();
 
@@ -24,13 +24,13 @@ public sealed class SyncDatabaseFixture : IAsyncLifetime
 
     public ServiceProvider Services { get; private set; } = null!;
 
-    public string ConnectionString => new SqlConnectionStringBuilder(sqlServer.GetConnectionString()) { InitialCatalog = Database }.ConnectionString;
+    public string ConnectionString => new SqlConnectionStringBuilder(_sqlServer.GetConnectionString()) { InitialCatalog = Database }.ConnectionString;
 
     public async ValueTask InitializeAsync()
     {
-        await sqlServer.StartAsync();
+        await _sqlServer.StartAsync();
 
-        await using (var connection = new SqlConnection(sqlServer.GetConnectionString()))
+        await using (var connection = new SqlConnection(_sqlServer.GetConnectionString()))
         {
             await connection.OpenAsync();
             await using var command = new SqlCommand(
@@ -55,7 +55,7 @@ public sealed class SyncDatabaseFixture : IAsyncLifetime
     public async ValueTask DisposeAsync()
     {
         await Services.DisposeAsync();
-        await sqlServer.DisposeAsync();
+        await _sqlServer.DisposeAsync();
     }
 
     public AsyncServiceScope ScopeFor(SpaceId spaceId)

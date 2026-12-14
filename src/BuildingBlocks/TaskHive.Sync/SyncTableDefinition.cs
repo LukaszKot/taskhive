@@ -12,15 +12,15 @@ public sealed class SyncTableDefinition<TEntity, TId>(
     where TEntity : class, ISynced
     where TId : struct
 {
-    private readonly Dictionary<string, SyncField> fields = [];
+    private readonly Dictionary<string, SyncField> _fields = [];
 
     public string Name => name;
 
-    public IReadOnlyDictionary<string, SyncField> Fields => fields;
+    public IReadOnlyDictionary<string, SyncField> Fields => _fields;
 
     public SyncTableDefinition<TEntity, TId> Field<TValue>(string field, Func<TEntity, TValue> get, Action<TEntity, TValue> set)
     {
-        fields.Add(field, new SyncField(
+        _fields.Add(field, new SyncField(
             entity => JsonSerializer.SerializeToElement(get(entity), JsonSerializerOptions.Web),
             value => JsonSerializer.Deserialize<TValue>(value, JsonSerializerOptions.Web),
             (entity, value) => set(entity, (TValue)value!)));
