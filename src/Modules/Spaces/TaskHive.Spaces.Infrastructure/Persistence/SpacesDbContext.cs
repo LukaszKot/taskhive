@@ -47,7 +47,9 @@ public sealed class SpacesDbContext(DbContextOptions<SpacesDbContext> options, S
 
         modelBuilder.Entity<Space>(space =>
         {
-            space.Property(s => s.Name).HasMaxLength(100);
+            space.Property(s => s.Name).HasMaxLength(Space.MaxNameLength);
+            space.Property(s => s.Emoji).HasMaxLength(Space.MaxEmojiLength);
+            space.Property(s => s.Colour).HasConversion<string>().HasMaxLength(16);
             space.HasMany(s => s.Memberships).WithOne().HasForeignKey(m => m.SpaceId);
         });
 
