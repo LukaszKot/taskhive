@@ -1,5 +1,7 @@
 using System.Security.Claims;
 
+using Mediator;
+
 using Microsoft.AspNetCore.Mvc;
 
 using TaskHive.SharedKernel.Results;
@@ -15,22 +17,20 @@ public abstract class ApiControllerBase : ControllerBase
 
     protected internal string? UserEmail => User.FindFirstValue("email");
 
-    protected ActionResult<T> ToActionResult<T>(Result<T> result)
-    {
-        if (result.IsSuccess)
-        {
-            return result.Value;
-        }
+    protected ActionResult<T> ToActionResult<T>(Result<T> result) =>
+        result.IsSuccess ? result.Value : ProblemFor(result.Error!);
 
-        var error = result.Error!;
+    protected IActionResult ToNoContentResult(Result<Unit> result) =>
+        result.IsSuccess ? NoContent() : ProblemFor(result.Error!);
 
-        return Problem(statusCode: StatusCodeFor(error.Type), title: error.Description);
-    }
+    private ObjectResult ProblemFor(Error error) => Problem(statusCode: StatusCodeFor(error.Type), title: error.Description);
 
     private static int StatusCodeFor(ErrorType type) => type switch
     {
         ErrorType.NotFound => StatusCodes.Status404NotFound,
         ErrorType.Validation => StatusCodes.Status400BadRequest,
+        ErrorType.Forbidden => StatusCodes.Status403Forbidden,
+        ErrorType.Conflict => StatusCodes.Status409Conflict,
         _ => throw new ArgumentOutOfRangeException(nameof(type), type, null),
     };
 }
