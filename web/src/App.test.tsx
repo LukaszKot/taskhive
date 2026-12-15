@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import App from './App.tsx'
 
@@ -18,7 +18,29 @@ vi.mock('@azure/msal-react', () => ({
 }))
 
 const ada = { id: 'ada-id', name: 'Ada Lovelace', email: 'ada@example.test' }
-const personal = { id: 'space-id', name: 'Personal', role: 'Owner' }
+const personal = { id: 'space-id', name: 'Personal', role: 'Owner', emoji: null, colour: 'Blue' }
+const work = { id: 'work-id', name: 'Work', role: 'Owner', emoji: '🐝', colour: 'Teal' }
+const shared = { id: 'shared-id', name: 'Shared', role: 'Member', emoji: null, colour: 'Pink' }
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), { status })
+}
+
+function signedInWith(...responses: Response[]) {
+  msal.isAuthenticated = true
+  msal.instance.acquireTokenSilent.mockResolvedValue({ accessToken: 'token' })
+  const fetch = vi.fn()
+  for (const response of responses) {
+    fetch.mockResolvedValueOnce(response)
+  }
+  vi.stubGlobal('fetch', fetch)
+  return fetch
+}
+
+function lastCall(fetch: ReturnType<typeof vi.fn>) {
+  const [url, init] = fetch.mock.lastCall as [string, RequestInit]
+  return { url, method: init.method, body: init.body ? JSON.parse(init.body as string) : undefined }
+}
 
 beforeEach(() => {
   vi.stubEnv('VITE_API_BASE_URL', 'https://api.example.test')
@@ -29,6 +51,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  localStorage.clear()
   msal.isAuthenticated = false
   vi.clearAllMocks()
   vi.unstubAllEnvs()
@@ -130,4 +153,147 @@ it('signs out', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
 
   expect(msal.instance.logoutRedirect).toHaveBeenCalled()
+})
+
+it('lists the spaces in the switcher and selects the first', async () => {
+  signedInWith(json({ ...ada, spaces: [personal, work] }))
+
+  render(<App />)
+
+  const switcher = await screen.findByRole('navigation', { name: 'Spaces' })
+  expect(within(switcher).getByRole('button', { name: 'Personal' }).getAttribute('aria-pressed')).toBe('true')
+  expect(within(switcher).getByRole('button', { name: 'Work' }).textContent).toContain('🐝')
+  expect(screen.getByRole('heading', { name: 'Personal' })).toBeDefined()
+})
+
+it('switches spaces and remembers the choice', async () => {
+  signedInWith(json({ ...ada, spaces: [personal, work] }))
+
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Work' }))
+
+  expect(screen.getByRole('heading', { name: 'Work' })).toBeDefined()
+  expect(screen.getByRole('button', { name: 'Work' }).getAttribute('aria-pressed')).toBe('true')
+  expect(localStorage.getItem('taskhive.spaceId')).toBe('work-id')
+})
+
+it('opens the remembered space', async () => {
+  localStorage.setItem('taskhive.spaceId', 'work-id')
+  signedInWith(json({ ...ada, spaces: [personal, work] }))
+
+  render(<App />)
+
+  expect(await screen.findByRole('heading', { name: 'Work' })).toBeDefined()
+})
+
+it('creates a space and switches to it', async () => {
+  const fetch = signedInWith(
+    json({ ...ada, spaces: [personal] }),
+    json(work, 201),
+    json({ ...ada, spaces: [personal, work] }),
+  )
+
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: '+ Add a Space' }))
+  fireEvent.change(screen.getByLabelText('New space name'), { target: { value: 'Work' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Create' }))
+
+  expect(await screen.findByRole('heading', { name: 'Work' })).toBeDefined()
+  expect(fetch.mock.calls[1][0]).toBe('https://api.example.test/api/v1/spaces')
+  expect(fetch.mock.calls[1][1]).toMatchObject({
+    method: 'POST',
+    headers: { Authorization: 'Bearer token', 'Content-Type': 'application/json' },
+  })
+  expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({ name: 'Work' })
+})
+
+it('saves the space settings', async () => {
+  const renamed = { ...personal, name: 'Home', emoji: '🏠', colour: 'Green' }
+  const fetch = signedInWith(
+    json({ ...ada, spaces: [personal] }),
+    json(renamed),
+    json({ ...ada, spaces: [renamed] }),
+  )
+
+  render(<App />)
+  fireEvent.change(await screen.findByLabelText('Name'), { target: { value: 'Home' } })
+  fireEvent.change(screen.getByLabelText('Emoji'), { target: { value: '🏠' } })
+  fireEvent.change(screen.getByLabelText('Colour'), { target: { value: 'Green' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+  expect(await screen.findByRole('heading', { name: 'Home' })).toBeDefined()
+  expect(fetch.mock.calls[1][0]).toBe('https://api.example.test/api/v1/spaces/space-id')
+  expect(fetch.mock.calls[1][1].method).toBe('PUT')
+  expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({ name: 'Home', emoji: '🏠', colour: 'Green' })
+})
+
+it('shows the error when saving fails', async () => {
+  signedInWith(
+    json({ ...ada, spaces: [personal] }),
+    json({ title: 'A space avatar must be a single emoji.' }, 400),
+  )
+
+  render(<App />)
+  fireEvent.change(await screen.findByLabelText('Emoji'), { target: { value: 'AB' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+  expect((await screen.findByRole('alert')).textContent).toBe('A space avatar must be a single emoji.')
+})
+
+it('lets a member leave but not change settings or delete', async () => {
+  const fetch = signedInWith(
+    json({ ...ada, spaces: [shared, personal] }),
+    new Response(null, { status: 204 }),
+    json({ ...ada, spaces: [personal] }),
+  )
+
+  render(<App />)
+  await screen.findByRole('heading', { name: 'Shared' })
+
+  expect(screen.queryByLabelText('Name')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Delete space' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Leave space' }))
+
+  expect(await screen.findByRole('heading', { name: 'Personal' })).toBeDefined()
+  expect(fetch.mock.calls[1][0]).toBe('https://api.example.test/api/v1/spaces/shared-id/leave')
+  expect(fetch.mock.calls[1][1].method).toBe('POST')
+})
+
+it('deletes a space only after its name is typed', async () => {
+  const fetch = signedInWith(
+    json({ ...ada, spaces: [work, personal] }),
+    new Response(null, { status: 204 }),
+    json({ ...ada, spaces: [personal] }),
+  )
+
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Delete space' }))
+  const confirm = screen.getByRole('button', { name: 'Delete' }) as HTMLButtonElement
+
+  expect(confirm.disabled).toBe(true)
+  fireEvent.change(screen.getByLabelText('Type Work to confirm'), { target: { value: 'Wor' } })
+  expect(confirm.disabled).toBe(true)
+  fireEvent.change(screen.getByLabelText('Type Work to confirm'), { target: { value: 'Work' } })
+  expect(confirm.disabled).toBe(false)
+  fireEvent.click(confirm)
+
+  expect(await screen.findByRole('heading', { name: 'Personal' })).toBeDefined()
+  expect(lastCall(fetch).url).toBe('https://api.example.test/api/v1/me')
+  expect(fetch.mock.calls[1][0]).toBe('https://api.example.test/api/v1/spaces/work-id')
+  expect(fetch.mock.calls[1][1].method).toBe('DELETE')
+})
+
+it('shows an empty state when no space is left', async () => {
+  signedInWith(
+    json({ ...ada, spaces: [work] }),
+    new Response(null, { status: 204 }),
+    json({ ...ada, spaces: [] }),
+    json({ ...ada, spaces: [] }),
+  )
+
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Leave space' }))
+
+  expect(await screen.findByText('You have no spaces yet.')).toBeDefined()
+  expect(screen.getByRole('button', { name: '+ Add a Space' })).toBeDefined()
 })
