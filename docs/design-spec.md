@@ -1,6 +1,6 @@
 # TaskHive — Product & Design Specification
 
-**Date**: 2026-11-23 (exported 2026-12-09)
+**Date**: 2026-11-23 (exported 2026-12-15)
 **Status**: draft (living spec)
 **Owner**: Łukasz Kot (with Claude Code)
 **Jira**: PA-86 (epic), label `taskhive`
@@ -31,9 +31,9 @@ Each space is a tenant, and its data is isolated from other spaces. Users and sp
 
 | Entity | Belongs to | Key attributes | Rules |
 | --- | --- | --- | --- |
-| Account (user) | — | Name, email, avatar, password or Google / Apple / Microsoft sign-in, 2FA, notification settings, vacation dates | Owns or joins many spaces. Always has at least one space; a user removed from their last space gets a new empty space. |
+| Account (user) | — | Name, email, avatar, password or Google / Apple / Microsoft sign-in, 2FA, notification settings, vacation dates | Owns or joins many spaces. Always has at least one space; a user who leaves, deletes or is removed from their last space gets a new empty space. |
 | Agent (new in TaskHive) | Space | Name, avatar, description of what it does, connection (MCP client or API token), granted projects, enabled or disabled | An AI worker. A task's assignee can be a person or an agent, and both follow the same task model. |
-| Space | Account (owner) | Name, avatar, members, agents, personal or team mode | Owner, admins, members. Invitations expire after 14 days. Removing a space deletes all its data. |
+| Space | Account (owner) | Name, avatar (an emoji and a colour), members, agents, personal or team mode | Owner, admins, members. Invitations expire after 14 days. Members can leave; when the last member leaves, the space is deleted. Only the owner can delete a space, after typing its name. Removing a space deletes all its data. |
 | Project | Space | Name, purpose (description), colour, access (open, limited, private), managers, members, time attributes on/off, state (active or ended) | The creator becomes manager. Can be shared with one other space. Must be ended before it can be deleted. |
 | Section | Project | Name, order, archived | Can be cloned, converted to a project, archived and restored. |
 | Task | Project or Single tasks | Name, assignee (a person or an AI agent), section, tags, priority star, due date and time, reminders, recurrence, time needed, time spent, followers, Boomerang (on or off) and its timer start, status (active, in progress, needs review, completed, abandoned), reviewed or unread per user | Completed tasks are archived after 3 am, unless a Boomerang timer is running. Deletion is permanent and restricted. |
@@ -340,6 +340,7 @@ Newest first. Each row is one change you asked for, with the sections it touched
 
 | Date | Decision | Sections affected |
 | --- | --- | --- |
+| 2026-12-15 | A space's avatar is an emoji and a colour. Members can leave a space, and it is deleted when its last member leaves. Only the owner deletes a space, after typing its name. A user who leaves, deletes or is removed from their last space gets a new empty space. | Domain model |
 | 2026-12-09 | Sign-up is by invitation only. Open self-service sign-up in the identity tenant is off; only people with a pending TaskHive invitation can create an account. | Integrations, sync and non-functional requirements |
 | 2026-12-02 | Boomerang added: a per-task switch. Completing the task starts a timer; Stop creates a clone due after the same time again, moved to 6:00 if it falls between 22:00 and 6:00. It excludes recurrence, the clone keeps pinned comments, and running timers show in their own group and a Priority rule. | Domain model, Core features (Personal views, Tasks), UI and UX |
 | 2026-12-02 | No bootstrap in the TaskHive repo: platform onboards TaskHive (resource group, state container, CI OIDC identity) as platform ADR-0007 decided. TaskHive keeps only infra/main, applied through CI. | Non-functional requirements |
