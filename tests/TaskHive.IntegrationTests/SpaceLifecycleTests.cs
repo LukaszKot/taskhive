@@ -125,7 +125,7 @@ public class SpaceLifecycleTests(ApiFixture fixture) : IClassFixture<ApiFixture>
         var (client, personal) = await OnboardedUserAsync();
         var work = await CreateSpaceAsync(client, "Work");
 
-        var response = await client.PostAsync($"/api/v1/spaces/{work}/leave", null, Token);
+        var response = await client.DeleteAsync($"/api/v1/spaces/{work}/members/me", Token);
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         Assert.Equal([personal], (await SpacesOfAsync(client)).Select(s => s.Id));
@@ -138,7 +138,7 @@ public class SpaceLifecycleTests(ApiFixture fixture) : IClassFixture<ApiFixture>
         var (owner, spaceId) = await OnboardedUserAsync();
         var (member, _) = await MemberOfAsync(spaceId, "Member");
 
-        var response = await member.PostAsync($"/api/v1/spaces/{spaceId}/leave", null, Token);
+        var response = await member.DeleteAsync($"/api/v1/spaces/{spaceId}/members/me", Token);
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await member.GetAsync($"/api/v1/spaces/{spaceId}", Token)).StatusCode);
@@ -151,7 +151,7 @@ public class SpaceLifecycleTests(ApiFixture fixture) : IClassFixture<ApiFixture>
         var (owner, spaceId) = await OnboardedUserAsync();
         await MemberOfAsync(spaceId, "Member");
 
-        var response = await owner.PostAsync($"/api/v1/spaces/{spaceId}/leave", null, Token);
+        var response = await owner.DeleteAsync($"/api/v1/spaces/{spaceId}/members/me", Token);
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await owner.GetAsync($"/api/v1/spaces/{spaceId}", Token)).StatusCode);

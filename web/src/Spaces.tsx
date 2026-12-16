@@ -139,7 +139,7 @@ export function SpacePanel({
           onSave={(settings) => send(path, 'PUT', settings, space.id)}
         />
       )}
-      <button onClick={() => send(`${path}/leave`, 'POST')}>Leave space</button>
+      <button onClick={() => send(`${path}/members/me`, 'DELETE')}>Leave space</button>
       {space.role === 'Owner' && <DeleteSpace key={space.id} space={space} onDelete={() => send(path, 'DELETE')} />}
       {error && <p role="alert">{error}</p>}
     </section>

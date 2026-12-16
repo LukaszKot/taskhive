@@ -255,8 +255,8 @@ it('lets a member leave but not change settings or delete', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Leave space' }))
 
   expect(await screen.findByRole('heading', { name: 'Personal' })).toBeDefined()
-  expect(fetch.mock.calls[1][0]).toBe('https://api.example.test/api/v1/spaces/shared-id/leave')
-  expect(fetch.mock.calls[1][1].method).toBe('POST')
+  expect(fetch.mock.calls[1][0]).toBe('https://api.example.test/api/v1/spaces/shared-id/members/me')
+  expect(fetch.mock.calls[1][1].method).toBe('DELETE')
 })
 
 it('deletes a space only after its name is typed', async () => {

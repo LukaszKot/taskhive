@@ -29,7 +29,7 @@ A user can belong to many spaces (ADR-0007), but until now each user had only th
 | --- | --- | --- |
 | `POST /api/v1/spaces` | any signed-up user | 201 with the space; the caller is its Owner |
 | `PUT /api/v1/spaces/{spaceId}` | Owner, Admin | 200 with the space; 400 for an invalid name, emoji or colour; 403 for a Member |
-| `POST /api/v1/spaces/{spaceId}/leave` | any member | 204; 409 for an owner while other members remain |
+| `DELETE /api/v1/spaces/{spaceId}/members/me` | any member | 204; 409 for an owner while other members remain |
 | `DELETE /api/v1/spaces/{spaceId}` | Owner | 204; 403 for anyone else |
 
 - `POST /api/v1/spaces` has no space in its route, so it lives in its own controller, `MySpacesController`, without `SpaceMembershipFilter`. Like onboarding, its handler enters the new space into `SpaceContext`. Every other endpoint stays under the filter, so a non-member still gets 404 (ADR-0007).
@@ -38,7 +38,7 @@ A user can belong to many spaces (ADR-0007), but until now each user had only th
 
 ### Leaving and deleting
 
-- Leaving removes the caller's membership. When no member remains, the space is removed the same way as a delete: every module's `ISpaceDataEraser`, then the space (ADR-0007).
+- Leaving deletes the caller's membership, so it is a `DELETE` on `members/me`. PA-114's member removal uses the same resource, `DELETE /api/v1/spaces/{spaceId}/members/{memberId}`, with `me` as the caller's alias. When no member remains, the space is removed the same way as a delete: every module's `ISpaceDataEraser`, then the space (ADR-0007).
 - An owner may leave only as the last member. While other members remain, leaving answers 409, and the owner has to hand over ownership first. PA-114 replaces this with the spec's automatic promotion.
 - The typed name is a check in the client only. The server enforces that only the owner deletes.
 
@@ -65,7 +65,12 @@ A user can belong to many spaces (ADR-0007), but until now each user had only th
 - **Cons**: the policy then depends on a client calling onboarding, and two concurrent calls can create two spaces.
 - **Why not**: the owner chose an event-driven policy delivered through the outbox (PA-497).
 
-### Alternative 4: Separate endpoints for rename and avatar
+### Alternative 4: `POST /api/v1/spaces/{spaceId}/leave`
+- **Pros**: names the action directly.
+- **Cons**: a verb in the URL, and a second route beside PA-114's member removal for the same operation.
+- **Why not**: leaving is deleting your own membership, so it belongs on the membership resource.
+
+### Alternative 5: Separate endpoints for rename and avatar
 - **Pros**: smaller requests.
 - **Cons**: two endpoints, two isolation rows and two commands for one settings form.
 - **Why not**: one `PUT` of the settings is enough.

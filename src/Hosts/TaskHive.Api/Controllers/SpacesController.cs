@@ -20,7 +20,7 @@ public sealed class SpacesController(ISender sender) : ApiControllerBase
             new UpdateSpaceCommand(UserId, spaceId, settings.Name, settings.Emoji, settings.Colour),
             cancellationToken));
 
-    [HttpPost("leave")]
+    [HttpDelete("members/me")]
     public async Task<IActionResult> LeaveAsync(Guid spaceId, CancellationToken cancellationToken) =>
         ToNoContentResult(await sender.Send(new LeaveSpaceCommand(UserId, spaceId), cancellationToken));
 
