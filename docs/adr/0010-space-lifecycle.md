@@ -1,7 +1,7 @@
 # ADR-0010: Space lifecycle: emoji avatars, leave and delete rules, and the one-space policy through events
 
 **Date**: 2026-12-15
-**Status**: proposed
+**Status**: accepted
 **Deciders**: Łukasz Kot (with Claude Code)
 **Jira**: PA-112, PA-497
 
