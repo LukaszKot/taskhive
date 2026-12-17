@@ -42,7 +42,7 @@ public sealed class Space
     {
         var parsedName = SpaceName.Create(name);
         var parsedEmoji = SpaceEmoji.Create(emoji);
-        var parsedColour = ParseColour(colour);
+        var parsedColour = SpaceColour.Create(colour);
 
         return Result.Combine(parsedName, parsedEmoji, parsedColour)
             .OnSuccess(() =>
@@ -71,17 +71,5 @@ public sealed class Space
         _memberships.Remove(membership);
 
         return this;
-    }
-
-    private static Result<SpaceColour> ParseColour(string? colour)
-    {
-        if (colour is null)
-        {
-            return SpaceColour.Blue;
-        }
-
-        return Enum.GetNames<SpaceColour>().Contains(colour, StringComparer.Ordinal)
-            ? Enum.Parse<SpaceColour>(colour)
-            : Error.Validation($"{colour} is not a space colour.");
     }
 }

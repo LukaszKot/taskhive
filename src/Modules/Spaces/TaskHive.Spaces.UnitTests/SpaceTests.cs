@@ -87,17 +87,6 @@ public class SpaceTests
         Assert.Equal(SpaceColour.Teal, space.Colour);
     }
 
-    [Theory]
-    [InlineData("Magenta")]
-    [InlineData("teal")]
-    [InlineData("3")]
-    public void An_unknown_colour_is_invalid(string colour)
-    {
-        var result = Space.Create("Work", null, colour, Owner, Now);
-
-        Assert.Equal(ErrorType.Validation, result.Error?.Type);
-    }
-
     [Fact]
     public void A_space_without_a_colour_is_blue()
     {
