@@ -41,14 +41,14 @@ public sealed class Space
     public Result<Space> ChangeSettings(string name, string? emoji, string? colour)
     {
         var parsedName = SpaceName.Create(name);
-        var parsedEmoji = string.IsNullOrWhiteSpace(emoji) ? null : SpaceEmoji.Create(emoji);
+        var parsedEmoji = SpaceEmoji.Create(emoji);
         var parsedColour = ParseColour(colour);
 
-        return Result.Combine(parsedName, parsedEmoji ?? Result.Success(), parsedColour)
+        return Result.Combine(parsedName, parsedEmoji, parsedColour)
             .OnSuccess(() =>
             {
                 Name = parsedName.Value;
-                Emoji = parsedEmoji?.Value;
+                Emoji = parsedEmoji.Value;
                 Colour = parsedColour.Value;
 
                 return this;

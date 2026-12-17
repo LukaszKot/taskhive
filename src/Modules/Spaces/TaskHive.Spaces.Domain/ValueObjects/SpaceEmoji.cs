@@ -18,7 +18,12 @@ public sealed record SpaceEmoji
 
     public static Result<SpaceEmoji?> Create(string? value)
     {
-        var trimmed = value?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return Result<SpaceEmoji?>.Success(null);
+        }
+
+        var trimmed = value.Trim();
 
         return IsOneEmoji(trimmed) ? new SpaceEmoji(trimmed) : Error.Validation("A space avatar must be a single emoji.");
     }
@@ -26,7 +31,7 @@ public sealed record SpaceEmoji
     public override string ToString() => Value;
 
     private static bool IsOneEmoji(string value) =>
-        value.Length is > 0 and <= MaxLength
+        value.Length <= MaxLength
         && new StringInfo(value).LengthInTextElements == 1
         && Rune.GetUnicodeCategory(Rune.GetRuneAt(value, 0)) == UnicodeCategory.OtherSymbol;
 }
