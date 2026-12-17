@@ -16,9 +16,9 @@ public sealed record SpaceEmoji
 
     public string Value { get; }
 
-    public static Result<SpaceEmoji> Create(string value)
+    public static Result<SpaceEmoji?> Create(string? value)
     {
-        var trimmed = value.Trim();
+        var trimmed = value?.Trim() ?? string.Empty;
 
         return IsOneEmoji(trimmed) ? new SpaceEmoji(trimmed) : Error.Validation("A space avatar must be a single emoji.");
     }
