@@ -17,7 +17,17 @@ public sealed class Result
 
     public static Result Failure(Error error) => new(error);
 
-    public static Result Combine(params Result[] results) => throw new NotImplementedException();
+    public static Result Combine(params Result[] results)
+    {
+        var errors = results.Where(r => !r.IsSuccess).Select(r => r.Error!).ToList();
+
+        return errors switch
+        {
+            [] => Success(),
+            [var error] => error,
+            [var first, ..] => new Error(first.Type, string.Join(" ", errors.Select(e => e.Description))),
+        };
+    }
 
     public static implicit operator Result(Error error) => Failure(error);
 }
@@ -48,5 +58,5 @@ public sealed class Result<T>
 
     public static implicit operator Result<T>(Error error) => Failure(error);
 
-    public static implicit operator Result(Result<T> result) => throw new NotImplementedException();
+    public static implicit operator Result(Result<T> result) => result.IsSuccess ? Result.Success() : result.Error!;
 }

@@ -23,21 +23,12 @@ public sealed class CreateSpaceHandler(ISpacesDbContext db, SpaceContext spaceCo
             return Error.NotFound("Sign up before creating a space.");
         }
 
-        var colour = SpaceColours.Parse(command.Colour);
-        if (!colour.IsSuccess)
-        {
-            return colour.Error!;
-        }
-
-        var space = Space.Create(command.Name, command.Emoji, colour.Value, owner, timeProvider.GetUtcNow());
-        if (!space.IsSuccess)
-        {
-            return space.Error!;
-        }
-
-        spaceContext.Enter(space.Value.Id);
-        db.Spaces.Add(space.Value);
-
-        return space.Value.ToContract(SpaceRole.Owner);
+        return Space.Create(command.Name, command.Emoji, command.Colour, owner, timeProvider.GetUtcNow())
+            .OnSuccess(space =>
+            {
+                spaceContext.Enter(space.Id);
+                db.Spaces.Add(space);
+            })
+            .OnSuccess(space => space.ToContract(SpaceRole.Owner));
     }
 }

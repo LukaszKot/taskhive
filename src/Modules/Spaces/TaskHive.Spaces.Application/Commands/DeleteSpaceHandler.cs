@@ -7,18 +7,15 @@ using TaskHive.Spaces.Domain.ValueObjects;
 namespace TaskHive.Spaces.Application.Commands;
 
 public sealed class DeleteSpaceHandler(ISpacesDbContext db, SpaceRemoval removal)
-    : ICommandHandler<DeleteSpaceCommand, Result<Unit>>
+    : ICommandHandler<DeleteSpaceCommand, Result>
 {
-    public async ValueTask<Result<Unit>> Handle(DeleteSpaceCommand command, CancellationToken cancellationToken)
+    public async ValueTask<Result> Handle(DeleteSpaceCommand command, CancellationToken cancellationToken)
     {
         var (space, caller) = await db.LoadAsync(command.ExternalUserId, command.SpaceId, cancellationToken);
-        if (caller.Role != SpaceRole.Owner)
-        {
-            return Error.Forbidden("Only the owner can delete a space.");
-        }
+        var isOwner = caller.Role == SpaceRole.Owner
+            ? Result.Success()
+            : Error.Forbidden("Only the owner can delete a space.");
 
-        await removal.RemoveAsync(space.Id, cancellationToken);
-
-        return Unit.Value;
+        return await isOwner.OnSuccessAsync(() => removal.RemoveAsync(space.Id, cancellationToken));
     }
 }

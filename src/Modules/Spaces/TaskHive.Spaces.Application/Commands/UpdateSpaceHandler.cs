@@ -12,23 +12,12 @@ public sealed class UpdateSpaceHandler(ISpacesDbContext db) : ICommandHandler<Up
     public async ValueTask<Result<MySpace>> Handle(UpdateSpaceCommand command, CancellationToken cancellationToken)
     {
         var (space, caller) = await db.LoadAsync(command.ExternalUserId, command.SpaceId, cancellationToken);
-        if (caller.Role == SpaceRole.Member)
-        {
-            return Error.Forbidden("Only the owner and admins can change a space's settings.");
-        }
+        var canChangeSettings = caller.Role == SpaceRole.Member
+            ? Error.Forbidden("Only the owner and admins can change a space's settings.")
+            : Result.Success();
 
-        var colour = SpaceColours.Parse(command.Colour);
-        if (!colour.IsSuccess)
-        {
-            return colour.Error!;
-        }
-
-        var changed = space.ChangeSettings(command.Name, command.Emoji, colour.Value);
-        if (!changed.IsSuccess)
-        {
-            return changed.Error!;
-        }
-
-        return space.ToContract(caller.Role);
+        return canChangeSettings
+            .OnSuccess(() => space.ChangeSettings(command.Name, command.Emoji, command.Colour))
+            .OnSuccess(changed => changed.ToContract(caller.Role));
     }
 }

@@ -2,27 +2,60 @@ namespace TaskHive.SharedKernel.Results;
 
 public static class ResultExtensions
 {
-    public static Result OnSuccess(this Result result, Action action) => throw new NotImplementedException();
+    public static Result OnSuccess(this Result result, Action action)
+    {
+        if (result.IsSuccess)
+        {
+            action();
+        }
 
-    public static Result OnSuccess(this Result result, Func<Result> next) => throw new NotImplementedException();
+        return result;
+    }
 
-    public static Result<TOut> OnSuccess<TOut>(this Result result, Func<TOut> map) => throw new NotImplementedException();
+    public static Result OnSuccess(this Result result, Func<Result> next) => result.IsSuccess ? next() : result;
+
+    public static Result<TOut> OnSuccess<TOut>(this Result result, Func<TOut> map) =>
+        result.IsSuccess ? map() : result.Error!;
 
     public static Result<TOut> OnSuccess<TOut>(this Result result, Func<Result<TOut>> next) =>
-        throw new NotImplementedException();
+        result.IsSuccess ? next() : result.Error!;
 
-    public static Task<Result> OnSuccessAsync(this Result result, Func<Task> action) => throw new NotImplementedException();
+    public static async Task<Result> OnSuccessAsync(this Result result, Func<Task> action)
+    {
+        if (result.IsSuccess)
+        {
+            await action();
+        }
 
-    public static Result<T> OnSuccess<T>(this Result<T> result, Action<T> action) => throw new NotImplementedException();
+        return result;
+    }
 
-    public static Result OnSuccess<T>(this Result<T> result, Func<T, Result> next) => throw new NotImplementedException();
+    public static Result<T> OnSuccess<T>(this Result<T> result, Action<T> action)
+    {
+        if (result.IsSuccess)
+        {
+            action(result.Value);
+        }
+
+        return result;
+    }
+
+    public static Result OnSuccess<T>(this Result<T> result, Func<T, Result> next) =>
+        result.IsSuccess ? next(result.Value) : result.Error!;
 
     public static Result<TOut> OnSuccess<T, TOut>(this Result<T> result, Func<T, TOut> map) =>
-        throw new NotImplementedException();
+        result.IsSuccess ? map(result.Value) : result.Error!;
 
     public static Result<TOut> OnSuccess<T, TOut>(this Result<T> result, Func<T, Result<TOut>> next) =>
-        throw new NotImplementedException();
+        result.IsSuccess ? next(result.Value) : result.Error!;
 
-    public static Task<Result<T>> OnSuccessAsync<T>(this Result<T> result, Func<T, Task> action) =>
-        throw new NotImplementedException();
+    public static async Task<Result<T>> OnSuccessAsync<T>(this Result<T> result, Func<T, Task> action)
+    {
+        if (result.IsSuccess)
+        {
+            await action(result.Value);
+        }
+
+        return result;
+    }
 }

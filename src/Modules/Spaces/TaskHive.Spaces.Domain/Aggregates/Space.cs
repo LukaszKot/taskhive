@@ -34,47 +34,32 @@ public sealed class Space
 
     public IReadOnlyCollection<SpaceMembership> Memberships => _memberships;
 
-    public static Result<Space> Create(string name, string? emoji, SpaceColour colour, UserProfile owner, DateTimeOffset now)
+    public static Result<Space> Create(string name, string? emoji, string? colour, UserProfile owner, DateTimeOffset now)
     {
         var space = new Space { Id = new SpaceId(Guid.CreateVersion7(now)), CreatedAt = now };
-        var settings = space.ChangeSettings(name, emoji, colour);
-        if (!settings.IsSuccess)
-        {
-            return settings;
-        }
 
-        space._memberships.Add(new SpaceMembership(space.Id, owner.Id, SpaceRole.Owner));
-
-        return space;
+        return space.ChangeSettings(name, emoji, colour)
+            .OnSuccess(created => created._memberships.Add(new SpaceMembership(created.Id, owner.Id, SpaceRole.Owner)));
     }
 
     public static Space CreatePersonal(UserProfile owner, DateTimeOffset now) =>
-        Create(PersonalName, null, SpaceColour.Blue, owner, now).Value;
+        Create(PersonalName, null, null, owner, now).Value;
 
-    public Result<Space> ChangeSettings(string name, string? emoji, SpaceColour colour)
+    public Result<Space> ChangeSettings(string name, string? emoji, string? colour)
     {
         var trimmedName = name.Trim();
-        if (trimmedName.Length is 0 or > MaxNameLength)
-        {
-            return Error.Validation($"A space name must be 1 to {MaxNameLength} characters.");
-        }
-
         var normalizedEmoji = string.IsNullOrWhiteSpace(emoji) ? null : emoji.Trim();
-        if (normalizedEmoji is not null && !IsOneEmoji(normalizedEmoji))
-        {
-            return Error.Validation("A space avatar must be a single emoji.");
-        }
+        var parsedColour = ParseColour(colour);
 
-        if (!Enum.IsDefined(colour))
-        {
-            return Error.Validation($"{colour} is not a space colour.");
-        }
+        return Result.Combine(ValidateName(trimmedName), ValidateEmoji(normalizedEmoji), parsedColour)
+            .OnSuccess(() =>
+            {
+                Name = trimmedName;
+                Emoji = normalizedEmoji;
+                Colour = parsedColour.Value;
 
-        Name = trimmedName;
-        Emoji = normalizedEmoji;
-        Colour = colour;
-
-        return this;
+                return this;
+            });
     }
 
     public Result<Space> Leave(UserProfileId member)
@@ -93,6 +78,26 @@ public sealed class Space
         _memberships.Remove(membership);
 
         return this;
+    }
+
+    private static Result ValidateName(string name) =>
+        name.Length is 0 or > MaxNameLength
+            ? Error.Validation($"A space name must be 1 to {MaxNameLength} characters.")
+            : Result.Success();
+
+    private static Result ValidateEmoji(string? emoji) =>
+        emoji is null || IsOneEmoji(emoji) ? Result.Success() : Error.Validation("A space avatar must be a single emoji.");
+
+    private static Result<SpaceColour> ParseColour(string? colour)
+    {
+        if (colour is null)
+        {
+            return SpaceColour.Blue;
+        }
+
+        return Enum.GetNames<SpaceColour>().Contains(colour, StringComparer.Ordinal)
+            ? Enum.Parse<SpaceColour>(colour)
+            : Error.Validation($"{colour} is not a space colour.");
     }
 
     private static bool IsOneEmoji(string value) =>

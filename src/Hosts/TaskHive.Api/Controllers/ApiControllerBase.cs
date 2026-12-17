@@ -1,7 +1,5 @@
 using System.Security.Claims;
 
-using Mediator;
-
 using Microsoft.AspNetCore.Mvc;
 
 using TaskHive.SharedKernel.Results;
@@ -20,7 +18,7 @@ public abstract class ApiControllerBase : ControllerBase
     protected ActionResult<T> ToActionResult<T>(Result<T> result) =>
         result.IsSuccess ? result.Value : ProblemFor(result.Error!);
 
-    protected IActionResult ToNoContentResult(Result<Unit> result) =>
+    protected IActionResult ToNoContentResult(Result result) =>
         result.IsSuccess ? NoContent() : ProblemFor(result.Error!);
 
     private ObjectResult ProblemFor(Error error) => Problem(statusCode: StatusCodeFor(error.Type), title: error.Description);
