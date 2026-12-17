@@ -3,6 +3,7 @@
   <Folder Name="/src/BuildingBlocks/">
     <Project Path="src/BuildingBlocks/TaskHive.Persistence/TaskHive.Persistence.csproj" />
     <Project Path="src/BuildingBlocks/TaskHive.SharedKernel/TaskHive.SharedKernel.csproj" />
+    <Project Path="src/BuildingBlocks/TaskHive.SharedKernel.UnitTests/TaskHive.SharedKernel.UnitTests.csproj" />
     <Project Path="src/BuildingBlocks/TaskHive.Sync/TaskHive.Sync.csproj" />
     <Project Path="src/BuildingBlocks/TaskHive.Sync.UnitTests/TaskHive.Sync.UnitTests.csproj" />
   </Folder>
