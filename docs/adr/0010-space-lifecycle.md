@@ -33,7 +33,7 @@ A user can belong to many spaces (ADR-0007), but until now each user had only th
 | `DELETE /api/v1/spaces/{spaceId}` | Owner | 204; 403 for anyone else |
 
 - `POST /api/v1/spaces` has no space in its route, so it lives in its own controller, `MySpacesController`, without `SpaceMembershipFilter`. Like onboarding, its handler enters the new space into `SpaceContext`. Every other endpoint stays under the filter, so a non-member still gets 404 (ADR-0007).
-- A space name is trimmed and must be 1 to 100 characters. `SpaceName` and `SpaceEmoji` are value objects in `Spaces.Domain/ValueObjects`: each is a `sealed record` whose `Create` returns a `Result`, so neither can exist with an invalid value. EF converters store them as strings, and contracts keep plain strings.
+- A space name is trimmed and must be 1 to 100 characters. `SpaceName`, `SpaceEmoji` and `SpaceColour` are value objects in `Spaces.Domain/ValueObjects`: each is a `sealed record` whose `Create` returns a `Result`, so none can exist with an invalid value. A blank emoji means none, and no colour means Blue. EF converters store them as strings, and contracts keep plain strings.
 - `ErrorType` gains `Forbidden` (403) and `Conflict` (409). A 403 is safe here: only members get past the filter, so it reveals nothing about the space.
 
 ### Leaving and deleting

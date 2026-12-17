@@ -24,6 +24,8 @@ public sealed record SpaceColour
 
     public static readonly SpaceColour Grey = new("Grey");
 
+    private static readonly SpaceColour[] Palette = [Red, Orange, Yellow, Green, Teal, Blue, Purple, Pink, Grey];
+
     private SpaceColour(string value)
     {
         Value = value;
@@ -31,7 +33,17 @@ public sealed record SpaceColour
 
     public string Value { get; }
 
-    public static Result<SpaceColour> Create(string? value) => throw new NotImplementedException();
+    public static Result<SpaceColour> Create(string? value)
+    {
+        if (value is null)
+        {
+            return Blue;
+        }
+
+        var colour = Palette.SingleOrDefault(c => c.Value == value);
+
+        return colour is null ? Error.Validation($"{value} is not a space colour.") : colour;
+    }
 
     public override string ToString() => Value;
 }
