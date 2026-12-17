@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Text;
+
 using TaskHive.SharedKernel.Results;
 
 namespace TaskHive.Spaces.Domain.ValueObjects;
@@ -13,7 +16,17 @@ public sealed record SpaceEmoji
 
     public string Value { get; }
 
-    public static Result<SpaceEmoji> Create(string value) => throw new NotImplementedException();
+    public static Result<SpaceEmoji> Create(string value)
+    {
+        var trimmed = value.Trim();
+
+        return IsOneEmoji(trimmed) ? new SpaceEmoji(trimmed) : Error.Validation("A space avatar must be a single emoji.");
+    }
 
     public override string ToString() => Value;
+
+    private static bool IsOneEmoji(string value) =>
+        value.Length is > 0 and <= MaxLength
+        && new StringInfo(value).LengthInTextElements == 1
+        && Rune.GetUnicodeCategory(Rune.GetRuneAt(value, 0)) == UnicodeCategory.OtherSymbol;
 }

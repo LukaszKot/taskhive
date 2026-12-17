@@ -31,6 +31,8 @@ public sealed class SpacesDbContext(DbContextOptions<SpacesDbContext> options, S
     {
         base.ConfigureConventions(configurationBuilder);
         configurationBuilder.Properties<UserProfileId>().HaveConversion<UserProfileIdConverter>();
+        configurationBuilder.Properties<SpaceName>().HaveConversion<SpaceNameConverter>();
+        configurationBuilder.Properties<SpaceEmoji>().HaveConversion<SpaceEmojiConverter>();
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -47,8 +49,8 @@ public sealed class SpacesDbContext(DbContextOptions<SpacesDbContext> options, S
 
         modelBuilder.Entity<Space>(space =>
         {
-            space.Property(s => s.Name).HasMaxLength(Space.MaxNameLength);
-            space.Property(s => s.Emoji).HasMaxLength(Space.MaxEmojiLength);
+            space.Property(s => s.Name).HasMaxLength(SpaceName.MaxLength);
+            space.Property(s => s.Emoji).HasMaxLength(SpaceEmoji.MaxLength);
             space.Property(s => s.Colour).HasConversion<string>().HasMaxLength(16);
             space.HasMany(s => s.Memberships).WithOne().HasForeignKey(m => m.SpaceId);
         });

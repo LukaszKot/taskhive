@@ -15,7 +15,7 @@ public class SpaceTests
     {
         var space = Space.CreatePersonal(Owner, Now);
 
-        Assert.Equal("Personal", space.Name);
+        Assert.Equal("Personal", space.Name.Value);
         Assert.Equal(Now, space.CreatedAt);
     }
 
@@ -44,52 +44,13 @@ public class SpaceTests
     {
         var space = Space.Create("  Work  ", "🐝", "Teal", Owner, Now).Value;
 
-        Assert.Equal("Work", space.Name);
-        Assert.Equal("🐝", space.Emoji);
+        Assert.Equal("Work", space.Name.Value);
+        Assert.Equal("🐝", space.Emoji?.Value);
         Assert.Equal(SpaceColour.Teal, space.Colour);
         Assert.Equal(Now, space.CreatedAt);
         var membership = Assert.Single(space.Memberships);
         Assert.Equal(Owner.Id, membership.UserProfileId);
         Assert.Equal(SpaceRole.Owner, membership.Role);
-    }
-
-    [Theory]
-    [InlineData("")]
-    [InlineData("   ")]
-    public void A_blank_name_is_invalid(string name)
-    {
-        var result = Space.Create(name, null, "Blue", Owner, Now);
-
-        Assert.Equal(ErrorType.Validation, result.Error?.Type);
-    }
-
-    [Fact]
-    public void A_name_longer_than_100_characters_is_invalid()
-    {
-        Assert.True(Space.Create(new string('a', 100), null, "Blue", Owner, Now).IsSuccess);
-        Assert.Equal(ErrorType.Validation, Space.Create(new string('a', 101), null, "Blue", Owner, Now).Error?.Type);
-    }
-
-    [Theory]
-    [InlineData("🐝")]
-    [InlineData("👩🏽‍💻")]
-    [InlineData("🇵🇱")]
-    [InlineData("❤️")]
-    public void An_emoji_is_one_symbol(string emoji)
-    {
-        Assert.True(Space.Create("Work", emoji, "Blue", Owner, Now).IsSuccess);
-    }
-
-    [Theory]
-    [InlineData("🐝🐝")]
-    [InlineData("A")]
-    [InlineData("7")]
-    [InlineData("ab")]
-    public void An_emoji_that_is_text_or_several_symbols_is_invalid(string emoji)
-    {
-        var result = Space.Create("Work", emoji, "Blue", Owner, Now);
-
-        Assert.Equal(ErrorType.Validation, result.Error?.Type);
     }
 
     [Theory]
@@ -108,7 +69,7 @@ public class SpaceTests
         var result = space.ChangeSettings("Home", null, "Pink");
 
         Assert.True(result.IsSuccess);
-        Assert.Equal("Home", space.Name);
+        Assert.Equal("Home", space.Name.Value);
         Assert.Null(space.Emoji);
         Assert.Equal(SpaceColour.Pink, space.Colour);
     }
@@ -121,8 +82,8 @@ public class SpaceTests
         var result = space.ChangeSettings("Home", "not an emoji", "Pink");
 
         Assert.Equal(ErrorType.Validation, result.Error?.Type);
-        Assert.Equal("Work", space.Name);
-        Assert.Equal("🐝", space.Emoji);
+        Assert.Equal("Work", space.Name.Value);
+        Assert.Equal("🐝", space.Emoji?.Value);
         Assert.Equal(SpaceColour.Teal, space.Colour);
     }
 

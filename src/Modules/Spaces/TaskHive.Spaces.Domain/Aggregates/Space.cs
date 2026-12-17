@@ -1,6 +1,3 @@
-using System.Globalization;
-using System.Text;
-
 using TaskHive.SharedKernel.Results;
 using TaskHive.SharedKernel.ValueObjects;
 using TaskHive.Spaces.Domain.Entities;
@@ -12,10 +9,6 @@ public sealed class Space
 {
     public const string PersonalName = "Personal";
 
-    public const int MaxNameLength = 100;
-
-    public const int MaxEmojiLength = 16;
-
     private readonly List<SpaceMembership> _memberships = [];
 
     private Space()
@@ -24,9 +17,9 @@ public sealed class Space
 
     public SpaceId Id { get; private set; }
 
-    public string Name { get; private set; } = null!;
+    public SpaceName Name { get; private set; } = null!;
 
-    public string? Emoji { get; private set; }
+    public SpaceEmoji? Emoji { get; private set; }
 
     public SpaceColour Colour { get; private set; } = SpaceColour.Blue;
 
@@ -47,15 +40,15 @@ public sealed class Space
 
     public Result<Space> ChangeSettings(string name, string? emoji, string? colour)
     {
-        var trimmedName = name.Trim();
-        var normalizedEmoji = string.IsNullOrWhiteSpace(emoji) ? null : emoji.Trim();
+        var parsedName = SpaceName.Create(name);
+        var parsedEmoji = string.IsNullOrWhiteSpace(emoji) ? null : SpaceEmoji.Create(emoji);
         var parsedColour = ParseColour(colour);
 
-        return Result.Combine(ValidateName(trimmedName), ValidateEmoji(normalizedEmoji), parsedColour)
+        return Result.Combine(parsedName, parsedEmoji ?? Result.Success(), parsedColour)
             .OnSuccess(() =>
             {
-                Name = trimmedName;
-                Emoji = normalizedEmoji;
+                Name = parsedName.Value;
+                Emoji = parsedEmoji?.Value;
                 Colour = parsedColour.Value;
 
                 return this;
@@ -80,14 +73,6 @@ public sealed class Space
         return this;
     }
 
-    private static Result ValidateName(string name) =>
-        name.Length is 0 or > MaxNameLength
-            ? Error.Validation($"A space name must be 1 to {MaxNameLength} characters.")
-            : Result.Success();
-
-    private static Result ValidateEmoji(string? emoji) =>
-        emoji is null || IsOneEmoji(emoji) ? Result.Success() : Error.Validation("A space avatar must be a single emoji.");
-
     private static Result<SpaceColour> ParseColour(string? colour)
     {
         if (colour is null)
@@ -99,9 +84,4 @@ public sealed class Space
             ? Enum.Parse<SpaceColour>(colour)
             : Error.Validation($"{colour} is not a space colour.");
     }
-
-    private static bool IsOneEmoji(string value) =>
-        value.Length <= MaxEmojiLength
-        && new StringInfo(value).LengthInTextElements == 1
-        && Rune.GetUnicodeCategory(Rune.GetRuneAt(value, 0)) == UnicodeCategory.OtherSymbol;
 }

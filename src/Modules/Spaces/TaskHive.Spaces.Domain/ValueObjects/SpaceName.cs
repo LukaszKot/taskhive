@@ -13,7 +13,14 @@ public sealed record SpaceName
 
     public string Value { get; }
 
-    public static Result<SpaceName> Create(string value) => throw new NotImplementedException();
+    public static Result<SpaceName> Create(string value)
+    {
+        var trimmed = value.Trim();
+
+        return trimmed.Length is 0 or > MaxLength
+            ? Error.Validation($"A space name must be 1 to {MaxLength} characters.")
+            : new SpaceName(trimmed);
+    }
 
     public override string ToString() => Value;
 }
