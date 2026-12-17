@@ -1,27 +1,21 @@
 using Mediator;
 
-using Microsoft.EntityFrameworkCore;
-
-using TaskHive.SharedKernel;
-using TaskHive.SharedKernel.ValueObjects;
+using TaskHive.SharedKernel.Results;
 using TaskHive.Spaces.Contracts;
+using TaskHive.Spaces.Domain.ValueObjects;
 
 namespace TaskHive.Spaces.Application.Commands;
 
-public sealed class DeleteSpaceHandler(ISpacesDbContext db, IEnumerable<ISpaceDataEraser> erasers)
-    : ICommandHandler<DeleteSpaceCommand>
+public sealed class DeleteSpaceHandler(ISpacesDbContext db, SpaceRemoval removal)
+    : ICommandHandler<DeleteSpaceCommand, Result>
 {
-    public async ValueTask<Unit> Handle(DeleteSpaceCommand command, CancellationToken cancellationToken)
+    public async ValueTask<Result> Handle(DeleteSpaceCommand command, CancellationToken cancellationToken)
     {
-        var spaceId = new SpaceId(command.SpaceId);
+        var (space, caller) = await db.LoadAsync(command.ExternalUserId, command.SpaceId, cancellationToken);
+        var isOwner = caller.Role == SpaceRole.Owner
+            ? Result.Success()
+            : Error.Forbidden("Only the owner can delete a space.");
 
-        foreach (var eraser in erasers)
-        {
-            await eraser.EraseAsync(spaceId, cancellationToken);
-        }
-
-        await db.Spaces.Where(s => s.Id == spaceId).ExecuteDeleteAsync(cancellationToken);
-
-        return Unit.Value;
+        return await isOwner.OnSuccessAsync(() => removal.RemoveAsync(space.Id, cancellationToken));
     }
 }

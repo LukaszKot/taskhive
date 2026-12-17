@@ -50,6 +50,9 @@ public sealed class ApiFixture : IAsyncLifetime
             .Build();
     }
 
+    public string DatabaseConnectionString =>
+        new SqlConnectionStringBuilder(sqlServer.GetConnectionString()) { InitialCatalog = Database }.ConnectionString;
+
     public HttpClient CreateClient() =>
         new() { BaseAddress = new Uri($"http://{api!.Hostname}:{api.GetMappedPublicPort(ApiPort)}") };
 

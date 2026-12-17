@@ -40,6 +40,17 @@ ADR-0001 gives each module Domain, Application, Infrastructure and Contracts pro
 - **Controllers turn a result into a response with `ApiControllerBase.ToActionResult`:** success is 200 with the value, and an error is a ProblemDetails response with the mapped status (`NotFound` is 404).
 - **Exceptions stay for the unexpected.** A lost unique-key race is still an exception mapped to 409 (see Unit of work), because no handler can see it coming.
 
+### Chaining results (amendment, 2026-12-17, PA-112)
+
+- **A non-generic `Result`** is for outcomes without a value. Commands such as leaving or deleting a space return it, and controllers answer 204 through `ApiControllerBase.ToNoContentResult`. A `Result<T>` converts implicitly to `Result`.
+- **`Result.Combine(...)`** succeeds when every result succeeds. One failure returns that error. Several failures return one error of the first failure's kind, with every description joined, so a client sees all invalid fields at once.
+- **`OnSuccess`** runs the next step only on success, and carries the first error through otherwise. Which overload runs depends on what the lambda returns:
+  - nothing: a tap, and the result is kept;
+  - a value: a map to `Result<TOut>`;
+  - a `Result` or `Result<TOut>`: a bind, and that step can fail.
+- **`OnSuccessAsync`** runs an async step. It has its own name because a lambda returning `Task<T>` would otherwise bind to the map overload, and the task would never be awaited.
+- **Validate everything before changing anything.** `UnitOfWorkBehavior` saves after a failed command too, so an aggregate combines its checks and only then mutates, as `Space.ChangeSettings` does.
+
 ### Unit of work (amendment, 2026-12-13)
 
 - **Handlers don't call `SaveChangesAsync`.** `UnitOfWorkBehavior` in the host is a pipeline behavior for **commands only** (`where TMessage : IBaseCommand`). After the handler returns, it saves every `IUnitOfWork` in the request scope.

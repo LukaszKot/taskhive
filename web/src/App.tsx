@@ -1,13 +1,16 @@
 import { useMsal, useIsAuthenticated } from '@azure/msal-react'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { apiBaseUrl, authConfig } from './config.ts'
+import { type Api, type Space, SpacePanel, SpaceSwitcher } from './Spaces.tsx'
 
 interface Me {
   id: string
   name: string | null
   email: string | null
-  spaces: { id: string; name: string; role: string }[]
+  spaces: Space[]
 }
+
+const selectedSpaceKey = 'taskhive.spaceId'
 
 function App() {
   const { instance } = useMsal()
@@ -31,32 +34,86 @@ function App() {
 }
 
 function SignedInUser() {
-  const me = useMe()
-  return me ? <p>Signed in as {me.name ?? me.email}</p> : null
+  const api = useApi()
+  const [version, setVersion] = useState(0)
+  const me = useMe(api, version)
+  const [selectedId, setSelectedId] = useState(() => localStorage.getItem(selectedSpaceKey) ?? undefined)
+
+  if (!me) {
+    return null
+  }
+
+  const select = (id: string) => {
+    localStorage.setItem(selectedSpaceKey, id)
+    setSelectedId(id)
+  }
+  const reload = (selectId?: string) => {
+    if (selectId) {
+      select(selectId)
+    }
+    setVersion((v) => v + 1)
+  }
+  const selected = me.spaces.find((space) => space.id === selectedId) ?? me.spaces[0]
+
+  return (
+    <>
+      <p>Signed in as {me.name ?? me.email}</p>
+      <SpaceSwitcher
+        spaces={me.spaces}
+        selectedId={selected?.id}
+        onSelect={select}
+        api={api}
+        onChanged={reload}
+      />
+      {selected ? (
+        <SpacePanel space={selected} api={api} onChanged={reload} />
+      ) : (
+        <p>You have no spaces yet.</p>
+      )}
+    </>
+  )
 }
 
-function useMe(): Me | undefined {
+function useApi(): Api {
   const { instance, accounts } = useMsal()
-  const [me, setMe] = useState<Me>()
   const account = accounts[0]
 
-  useEffect(() => {
-    let cancelled = false
-    void (async () => {
+  return useCallback(
+    async (path, method, body) => {
       const { accessToken } = await instance.acquireTokenSilent({
         scopes: [authConfig().apiScope],
         account,
       })
-      const headers = { Authorization: `Bearer ${accessToken}` }
-      let response = await fetch(`${apiBaseUrl()}/api/v1/me`, { headers })
+      const headers: Record<string, string> = { Authorization: `Bearer ${accessToken}` }
+      const init: RequestInit = { headers }
+      if (method) {
+        init.method = method
+      }
+      if (body !== undefined) {
+        headers['Content-Type'] = 'application/json'
+        init.body = JSON.stringify(body)
+      }
+      return fetch(`${apiBaseUrl()}${path}`, init)
+    },
+    [instance, account],
+  )
+}
+
+function useMe(api: Api, version: number): Me | undefined {
+  const [me, setMe] = useState<Me>()
+
+  useEffect(() => {
+    let cancelled = false
+    void (async () => {
+      let response = await api('/api/v1/me')
       if (!response.ok) {
         return
       }
       let me = (await response.json()) as Me
       if (me.spaces.length === 0) {
-        response = await fetch(`${apiBaseUrl()}/api/v1/me`, { method: 'POST', headers })
+        response = await api('/api/v1/me', 'POST')
         if (response.status === 409) {
-          response = await fetch(`${apiBaseUrl()}/api/v1/me`, { headers })
+          response = await api('/api/v1/me')
         }
         if (!response.ok) {
           return
@@ -70,7 +127,7 @@ function useMe(): Me | undefined {
     return () => {
       cancelled = true
     }
-  }, [instance, account])
+  }, [api, version])
 
   return me
 }

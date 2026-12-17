@@ -1,3 +1,4 @@
+using TaskHive.SharedKernel.Results;
 using TaskHive.Spaces.Domain.Aggregates;
 using TaskHive.Spaces.Domain.ValueObjects;
 
@@ -7,25 +8,122 @@ public class SpaceTests
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 10, 9, 0, 0, TimeSpan.Zero);
 
+    private static readonly UserProfile Owner = UserProfile.Create("oid", "Ada", "ada@example.test", Now);
+
     [Fact]
     public void A_personal_space_is_named_Personal()
     {
-        var space = Space.CreatePersonal(UserProfile.Create("oid", "Ada", "ada@example.test", Now), Now);
+        var space = Space.CreatePersonal(Owner, Now);
 
-        Assert.Equal("Personal", space.Name);
+        Assert.Equal("Personal", space.Name.Value);
         Assert.Equal(Now, space.CreatedAt);
     }
 
     [Fact]
     public void A_personal_space_has_its_creator_as_the_only_member_and_owner()
     {
-        var owner = UserProfile.Create("oid", "Ada", "ada@example.test", Now);
-
-        var space = Space.CreatePersonal(owner, Now);
+        var space = Space.CreatePersonal(Owner, Now);
 
         var membership = Assert.Single(space.Memberships);
         Assert.Equal(space.Id, membership.SpaceId);
-        Assert.Equal(owner.Id, membership.UserProfileId);
+        Assert.Equal(Owner.Id, membership.UserProfileId);
         Assert.Equal(SpaceRole.Owner, membership.Role);
+    }
+
+    [Fact]
+    public void A_personal_space_is_blue_without_an_emoji()
+    {
+        var space = Space.CreatePersonal(Owner, Now);
+
+        Assert.Null(space.Emoji);
+        Assert.Equal(SpaceColour.Blue, space.Colour);
+    }
+
+    [Fact]
+    public void A_new_space_has_its_settings_and_its_creator_as_owner()
+    {
+        var space = Space.Create("  Work  ", "🐝", "Teal", Owner, Now).Value;
+
+        Assert.Equal("Work", space.Name.Value);
+        Assert.Equal("🐝", space.Emoji?.Value);
+        Assert.Equal(SpaceColour.Teal, space.Colour);
+        Assert.Equal(Now, space.CreatedAt);
+        var membership = Assert.Single(space.Memberships);
+        Assert.Equal(Owner.Id, membership.UserProfileId);
+        Assert.Equal(SpaceRole.Owner, membership.Role);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    public void A_blank_emoji_means_none(string emoji)
+    {
+        Assert.Null(Space.Create("Work", emoji, "Blue", Owner, Now).Value.Emoji);
+    }
+
+    [Fact]
+    public void Changing_settings_replaces_name_emoji_and_colour()
+    {
+        var space = Space.Create("Work", "🐝", "Teal", Owner, Now).Value;
+
+        var result = space.ChangeSettings("Home", null, "Pink");
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("Home", space.Name.Value);
+        Assert.Null(space.Emoji);
+        Assert.Equal(SpaceColour.Pink, space.Colour);
+    }
+
+    [Fact]
+    public void Invalid_settings_change_nothing()
+    {
+        var space = Space.Create("Work", "🐝", "Teal", Owner, Now).Value;
+
+        var result = space.ChangeSettings("Home", "not an emoji", "Pink");
+
+        Assert.Equal(ErrorType.Validation, result.Error?.Type);
+        Assert.Equal("Work", space.Name.Value);
+        Assert.Equal("🐝", space.Emoji?.Value);
+        Assert.Equal(SpaceColour.Teal, space.Colour);
+    }
+
+    [Fact]
+    public void A_space_without_a_colour_is_blue()
+    {
+        Assert.Equal(SpaceColour.Blue, Space.Create("Work", null, null, Owner, Now).Value.Colour);
+    }
+
+    [Fact]
+    public void Every_invalid_setting_is_reported_at_once()
+    {
+        var result = Space.Create(" ", "AB", "Magenta", Owner, Now);
+
+        Assert.Equal(ErrorType.Validation, result.Error?.Type);
+        Assert.Contains("space name", result.Error!.Description, StringComparison.Ordinal);
+        Assert.Contains("single emoji", result.Error.Description, StringComparison.Ordinal);
+        Assert.Contains("Magenta", result.Error.Description, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_owner_as_the_only_member_can_leave()
+    {
+        var space = Space.CreatePersonal(Owner, Now);
+
+        var result = space.Leave(Owner.Id);
+
+        Assert.True(result.IsSuccess);
+        Assert.Empty(space.Memberships);
+    }
+
+    [Fact]
+    public void Someone_who_is_not_a_member_cannot_leave()
+    {
+        var space = Space.CreatePersonal(Owner, Now);
+        var stranger = UserProfile.Create("other", null, null, Now);
+
+        var result = space.Leave(stranger.Id);
+
+        Assert.Equal(ErrorType.NotFound, result.Error?.Type);
+        Assert.Single(space.Memberships);
     }
 }

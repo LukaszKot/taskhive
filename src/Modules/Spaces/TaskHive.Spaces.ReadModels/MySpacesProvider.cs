@@ -12,5 +12,12 @@ public sealed class MySpacesProvider(ISpacesReadContext db)
         join space in db.Spaces on membership.SpaceId equals space.Id
         where profile.ExternalId == externalUserId
         orderby space.CreatedAt
-        select new MySpaceReadModel { Id = space.Id, Name = space.Name, Role = membership.Role };
+        select new MySpaceReadModel
+        {
+            Id = space.Id,
+            Name = space.Name,
+            Role = membership.Role,
+            Emoji = space.Emoji,
+            Colour = space.Colour,
+        };
 }

@@ -11,6 +11,9 @@ public class CrossSpaceIsolationTests(ApiFixture fixture) : IClassFixture<ApiFix
         { "GET", "/api/v1/spaces/{spaceId}", null },
         { "GET", "/api/v1/spaces/{spaceId}/sync/pull", null },
         { "POST", "/api/v1/spaces/{spaceId}/sync/push", """{ "mutations": [] }""" },
+        { "PUT", "/api/v1/spaces/{spaceId}", """{ "name": "Renamed", "emoji": "🐝", "colour": "Teal" }""" },
+        { "DELETE", "/api/v1/spaces/{spaceId}/members/me", null },
+        { "DELETE", "/api/v1/spaces/{spaceId}", null },
     };
 
     [Theory]

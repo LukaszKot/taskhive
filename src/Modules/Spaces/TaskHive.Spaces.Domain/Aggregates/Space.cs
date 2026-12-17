@@ -1,3 +1,4 @@
+using TaskHive.SharedKernel.Results;
 using TaskHive.SharedKernel.ValueObjects;
 using TaskHive.Spaces.Domain.Entities;
 using TaskHive.Spaces.Domain.ValueObjects;
@@ -8,7 +9,7 @@ public sealed class Space
 {
     public const string PersonalName = "Personal";
 
-    private readonly List<SpaceMembership> memberships = [];
+    private readonly List<SpaceMembership> _memberships = [];
 
     private Space()
     {
@@ -16,17 +17,59 @@ public sealed class Space
 
     public SpaceId Id { get; private set; }
 
-    public string Name { get; private set; } = null!;
+    public SpaceName Name { get; private set; } = null!;
+
+    public SpaceEmoji? Emoji { get; private set; }
+
+    public SpaceColour Colour { get; private set; } = SpaceColour.Blue;
 
     public DateTimeOffset CreatedAt { get; private set; }
 
-    public IReadOnlyCollection<SpaceMembership> Memberships => memberships;
+    public IReadOnlyCollection<SpaceMembership> Memberships => _memberships;
 
-    public static Space CreatePersonal(UserProfile owner, DateTimeOffset now)
+    public static Result<Space> Create(string name, string? emoji, string? colour, UserProfile owner, DateTimeOffset now)
     {
-        var space = new Space { Id = new SpaceId(Guid.CreateVersion7(now)), Name = PersonalName, CreatedAt = now };
-        space.memberships.Add(new SpaceMembership(space.Id, owner.Id, SpaceRole.Owner));
+        var space = new Space { Id = new SpaceId(Guid.CreateVersion7(now)), CreatedAt = now };
 
-        return space;
+        return space.ChangeSettings(name, emoji, colour)
+            .OnSuccess(created => created._memberships.Add(new SpaceMembership(created.Id, owner.Id, SpaceRole.Owner)));
+    }
+
+    public static Space CreatePersonal(UserProfile owner, DateTimeOffset now) =>
+        Create(PersonalName, null, null, owner, now).Value;
+
+    public Result<Space> ChangeSettings(string name, string? emoji, string? colour)
+    {
+        var parsedName = SpaceName.Create(name);
+        var parsedEmoji = SpaceEmoji.Create(emoji);
+        var parsedColour = SpaceColour.Create(colour);
+
+        return Result.Combine(parsedName, parsedEmoji, parsedColour)
+            .OnSuccess(() =>
+            {
+                Name = parsedName.Value;
+                Emoji = parsedEmoji.Value;
+                Colour = parsedColour.Value;
+
+                return this;
+            });
+    }
+
+    public Result<Space> Leave(UserProfileId member)
+    {
+        var membership = _memberships.SingleOrDefault(m => m.UserProfileId == member);
+        if (membership is null)
+        {
+            return Error.NotFound("The user is not a member of this space.");
+        }
+
+        if (membership.Role == SpaceRole.Owner && _memberships.Count > 1)
+        {
+            return Error.Conflict("The owner must hand over ownership before leaving a space with other members.");
+        }
+
+        _memberships.Remove(membership);
+
+        return this;
     }
 }

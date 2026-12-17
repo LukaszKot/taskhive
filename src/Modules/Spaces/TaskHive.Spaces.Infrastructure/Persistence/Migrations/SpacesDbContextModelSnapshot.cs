@@ -16,26 +16,34 @@ partial class SpacesDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261210084432_InitialCreate";
+    public override string LastMigrationId => "20261215154031_AddSpaceAvatar";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
         modelBuilder
             .HasDefaultSchema("spaces")
-            .HasAnnotation("ProductVersion", "11.0.0")
+            .HasAnnotation("ProductVersion", "11.0.1")
             .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
         SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
-        modelBuilder.Entity("TaskHive.Spaces.Domain.Space", b =>
+        modelBuilder.Entity("TaskHive.Spaces.Domain.Aggregates.Space", b =>
             {
                 b.Property<Guid>("Id")
-                    .ValueGeneratedOnAdd()
                     .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("Colour")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("nvarchar(16)");
 
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("datetimeoffset");
+
+                b.Property<string>("Emoji")
+                    .HasMaxLength(16)
+                    .HasColumnType("nvarchar(16)");
 
                 b.Property<string>("Name")
                     .IsRequired()
@@ -47,30 +55,9 @@ partial class SpacesDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Spaces", "spaces");
             });
 
-        modelBuilder.Entity("TaskHive.Spaces.Domain.SpaceMembership", b =>
-            {
-                b.Property<Guid>("SpaceId")
-                    .HasColumnType("uniqueidentifier");
-
-                b.Property<Guid>("UserProfileId")
-                    .HasColumnType("uniqueidentifier");
-
-                b.Property<string>("Role")
-                    .IsRequired()
-                    .HasMaxLength(16)
-                    .HasColumnType("nvarchar(16)");
-
-                b.HasKey("SpaceId", "UserProfileId");
-
-                b.HasIndex("UserProfileId");
-
-                b.ToTable("Memberships", "spaces");
-            });
-
-        modelBuilder.Entity("TaskHive.Spaces.Domain.UserProfile", b =>
+        modelBuilder.Entity("TaskHive.Spaces.Domain.Aggregates.UserProfile", b =>
             {
                 b.Property<Guid>("Id")
-                    .ValueGeneratedOnAdd()
                     .HasColumnType("uniqueidentifier");
 
                 b.Property<DateTimeOffset>("CreatedAt")
@@ -97,22 +84,42 @@ partial class SpacesDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("UserProfiles", "spaces");
             });
 
-        modelBuilder.Entity("TaskHive.Spaces.Domain.SpaceMembership", b =>
+        modelBuilder.Entity("TaskHive.Spaces.Domain.Entities.SpaceMembership", b =>
             {
-                b.HasOne("TaskHive.Spaces.Domain.Space", null)
+                b.Property<Guid>("SpaceId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("UserProfileId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("Role")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("nvarchar(16)");
+
+                b.HasKey("SpaceId", "UserProfileId");
+
+                b.HasIndex("UserProfileId");
+
+                b.ToTable("Memberships", "spaces");
+            });
+
+        modelBuilder.Entity("TaskHive.Spaces.Domain.Entities.SpaceMembership", b =>
+            {
+                b.HasOne("TaskHive.Spaces.Domain.Aggregates.Space", null)
                     .WithMany("Memberships")
                     .HasForeignKey("SpaceId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
 
-                b.HasOne("TaskHive.Spaces.Domain.UserProfile", null)
+                b.HasOne("TaskHive.Spaces.Domain.Aggregates.UserProfile", null)
                     .WithMany()
                     .HasForeignKey("UserProfileId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });
 
-        modelBuilder.Entity("TaskHive.Spaces.Domain.Space", b =>
+        modelBuilder.Entity("TaskHive.Spaces.Domain.Aggregates.Space", b =>
             {
                 b.Navigation("Memberships");
             });

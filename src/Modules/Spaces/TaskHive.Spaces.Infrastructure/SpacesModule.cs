@@ -18,6 +18,7 @@ public static class SpacesModule
             .AddScoped<IUnitOfWork>(provider => provider.GetRequiredService<SpacesDbContext>())
             .AddScoped<ISpacesReadContext>(provider => provider.GetRequiredService<SpacesDbContext>())
             .AddScoped<MySpacesProvider>()
+            .AddScoped<SpaceRemoval>()
             .AddDbContext<SpacesDbContext>(options => options.UseSqlServer(
                 configuration.GetConnectionString("TaskHive"),
                 sql => sql
