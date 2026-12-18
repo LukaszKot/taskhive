@@ -12,6 +12,8 @@ public sealed record SpaceRole
 
     public static readonly SpaceRole Member = new("Member", 2);
 
+    private static readonly SpaceRole[] Roles = [Owner, Admin, Member];
+
     private SpaceRole(string value, int rank)
     {
         Value = value;
@@ -22,7 +24,12 @@ public sealed record SpaceRole
 
     public int Rank { get; }
 
-    public static Result<SpaceRole> Create(string? value) => throw new NotImplementedException();
+    public static Result<SpaceRole> Create(string? value)
+    {
+        var role = Roles.SingleOrDefault(r => r.Value == value);
+
+        return role is null ? Error.Validation($"'{value}' is not a space role. Use Owner, Admin or Member.") : role;
+    }
 
     public override string ToString() => Value;
 }
