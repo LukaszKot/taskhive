@@ -57,15 +57,126 @@ public sealed class Space
             });
     }
 
-    public Result<Space> ChangeRole(UserProfileId actor, UserProfileId target, SpaceRole role) =>
-        throw new NotImplementedException();
+    public Result<Space> ChangeRole(UserProfileId actor, UserProfileId target, SpaceRole role)
+    {
+        var acting = MembershipOf(actor);
+        var changed = MembershipOf(target);
+        if (acting is null || changed is null)
+        {
+            return Error.NotFound("The user is not a member of this space.");
+        }
 
-    public Result<Space> RemoveMember(UserProfileId actor, UserProfileId target) =>
-        throw new NotImplementedException();
+        if (acting.Role == SpaceRole.Member)
+        {
+            return Error.Forbidden("Only the owner and admins can change roles.");
+        }
 
-    public Result<Space> Leave(UserProfileId member, UserProfileId? successor = null) =>
-        throw new NotImplementedException();
+        if (role == SpaceRole.Owner && acting.Role != SpaceRole.Owner)
+        {
+            return Error.Forbidden("Only the owner can hand over ownership.");
+        }
+
+        if (changed.Role == role)
+        {
+            return this;
+        }
+
+        if (changed.Role == SpaceRole.Owner)
+        {
+            return Error.Forbidden("The owner's role changes only when they hand over ownership.");
+        }
+
+        if (role == SpaceRole.Owner)
+        {
+            acting.ChangeRole(SpaceRole.Admin);
+        }
+
+        changed.ChangeRole(role);
+        MembershipVersion++;
+
+        return this;
+    }
+
+    public Result<Space> RemoveMember(UserProfileId actor, UserProfileId target)
+    {
+        if (actor == target)
+        {
+            return Leave(actor);
+        }
+
+        var acting = MembershipOf(actor);
+        var removed = MembershipOf(target);
+        if (acting is null || removed is null)
+        {
+            return Error.NotFound("The user is not a member of this space.");
+        }
+
+        if (acting.Role == SpaceRole.Member)
+        {
+            return Error.Forbidden("Only the owner and admins can remove members.");
+        }
+
+        if (removed.Role == SpaceRole.Owner)
+        {
+            return Error.Forbidden("The owner can't be removed.");
+        }
+
+        _memberships.Remove(removed);
+        MembershipVersion++;
+
+        return this;
+    }
+
+    public Result<Space> Leave(UserProfileId member, UserProfileId? successor = null)
+    {
+        var leaving = MembershipOf(member);
+        if (leaving is null)
+        {
+            return Error.NotFound("The user is not a member of this space.");
+        }
+
+        if (leaving.Role == SpaceRole.Owner && _memberships.Count > 1)
+        {
+            var next = NextOwner(member, successor);
+            if (!next.IsSuccess)
+            {
+                return next.Error!;
+            }
+
+            next.Value.ChangeRole(SpaceRole.Owner);
+        }
+
+        _memberships.Remove(leaving);
+        MembershipVersion++;
+
+        return this;
+    }
 
     internal void AddMember(UserProfileId member, SpaceRole role, DateTimeOffset joinedAt) =>
         _memberships.Add(new SpaceMembership(Id, member, role, joinedAt));
+
+    private SpaceMembership? MembershipOf(UserProfileId member) =>
+        _memberships.SingleOrDefault(m => m.UserProfileId == member);
+
+    private Result<SpaceMembership> NextOwner(UserProfileId owner, UserProfileId? successor)
+    {
+        if (successor == owner)
+        {
+            return Error.Validation("Name another member as the next owner.");
+        }
+
+        if (successor is { } named)
+        {
+            return MembershipOf(named) is { } membership
+                ? membership
+                : Error.NotFound("The next owner must be a member of this space.");
+        }
+
+        return _memberships
+            .Where(m => m.UserProfileId != owner)
+            .OrderBy(m => m.Role == SpaceRole.Admin ? 0 : 1)
+            .ThenBy(m => m.JoinedAt)
+            .ThenBy(m => m.UserProfileId.Value)
+            .First();
+    }
 }

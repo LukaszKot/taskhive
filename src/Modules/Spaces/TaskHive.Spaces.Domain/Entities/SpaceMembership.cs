@@ -14,4 +14,6 @@ public sealed class SpaceMembership(SpaceId spaceId, UserProfileId userProfileId
     public SpaceRole Role { get; private set; } = role;
 
     public DateTimeOffset JoinedAt { get; private set; } = joinedAt;
+
+    internal void ChangeRole(SpaceRole role) => Role = role;
 }
