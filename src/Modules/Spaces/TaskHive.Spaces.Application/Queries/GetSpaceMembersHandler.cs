@@ -21,7 +21,7 @@ public sealed class GetSpaceMembersHandler(ISpacesReadContext db) : IQueryHandle
             .ToListAsync(cancellationToken);
 
         return members
-            .OrderBy(m => m.membership.Role)
+            .OrderBy(m => m.membership.Role.Rank)
             .ThenBy(m => m.membership.JoinedAt)
             .Select(m => new SpaceMember(
                 m.profile.Id.Value,

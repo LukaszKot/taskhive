@@ -142,31 +142,31 @@ public class SpaceTests
     }
 
     [Theory]
-    [InlineData(SpaceRole.Owner, SpaceRole.Member, SpaceRole.Admin)]
-    [InlineData(SpaceRole.Owner, SpaceRole.Admin, SpaceRole.Member)]
-    [InlineData(SpaceRole.Admin, SpaceRole.Member, SpaceRole.Admin)]
-    [InlineData(SpaceRole.Admin, SpaceRole.Admin, SpaceRole.Member)]
-    public void The_owner_and_admins_promote_and_demote(SpaceRole actorRole, SpaceRole from, SpaceRole to)
+    [InlineData("Owner", "Member", "Admin")]
+    [InlineData("Owner", "Admin", "Member")]
+    [InlineData("Admin", "Member", "Admin")]
+    [InlineData("Admin", "Admin", "Member")]
+    public void The_owner_and_admins_promote_and_demote(string actorRole, string from, string to)
     {
-        var space = SpaceWith(actorRole, from);
+        var space = SpaceWith(Role(actorRole), Role(from));
 
-        var result = space.ChangeRole(ActorFor(actorRole), Target, to);
+        var result = space.ChangeRole(ActorFor(Role(actorRole)), Target, Role(to));
 
         Assert.True(result.IsSuccess);
-        Assert.Equal(to, RoleOf(space, Target));
+        Assert.Equal(Role(to), RoleOf(space, Target));
     }
 
     [Theory]
-    [InlineData(SpaceRole.Member, SpaceRole.Admin)]
-    [InlineData(SpaceRole.Admin, SpaceRole.Member)]
-    public void A_member_cannot_change_roles(SpaceRole from, SpaceRole to)
+    [InlineData("Member", "Admin")]
+    [InlineData("Admin", "Member")]
+    public void A_member_cannot_change_roles(string from, string to)
     {
-        var space = SpaceWith(SpaceRole.Member, from);
+        var space = SpaceWith(SpaceRole.Member, Role(from));
 
-        var result = space.ChangeRole(Actor, Target, to);
+        var result = space.ChangeRole(Actor, Target, Role(to));
 
         Assert.Equal(ErrorType.Forbidden, result.Error?.Type);
-        Assert.Equal(from, RoleOf(space, Target));
+        Assert.Equal(Role(from), RoleOf(space, Target));
     }
 
     [Fact]
@@ -192,11 +192,11 @@ public class SpaceTests
     }
 
     [Theory]
-    [InlineData(SpaceRole.Admin)]
-    [InlineData(SpaceRole.Member)]
-    public void The_owner_hands_over_ownership_and_becomes_an_admin(SpaceRole targetRole)
+    [InlineData("Admin")]
+    [InlineData("Member")]
+    public void The_owner_hands_over_ownership_and_becomes_an_admin(string targetRole)
     {
-        var space = SpaceWith(SpaceRole.Admin, targetRole);
+        var space = SpaceWith(SpaceRole.Admin, Role(targetRole));
 
         var result = space.ChangeRole(Owner.Id, Target, SpaceRole.Owner);
 
@@ -207,11 +207,11 @@ public class SpaceTests
     }
 
     [Theory]
-    [InlineData(SpaceRole.Admin)]
-    [InlineData(SpaceRole.Member)]
-    public void Only_the_owner_hands_over_ownership(SpaceRole actorRole)
+    [InlineData("Admin")]
+    [InlineData("Member")]
+    public void Only_the_owner_hands_over_ownership(string actorRole)
     {
-        var space = SpaceWith(actorRole, SpaceRole.Member);
+        var space = SpaceWith(Role(actorRole), SpaceRole.Member);
 
         var result = space.ChangeRole(Actor, Target, SpaceRole.Owner);
 
@@ -244,15 +244,15 @@ public class SpaceTests
     }
 
     [Theory]
-    [InlineData(SpaceRole.Owner, SpaceRole.Admin)]
-    [InlineData(SpaceRole.Owner, SpaceRole.Member)]
-    [InlineData(SpaceRole.Admin, SpaceRole.Admin)]
-    [InlineData(SpaceRole.Admin, SpaceRole.Member)]
-    public void The_owner_and_admins_remove_admins_and_members(SpaceRole actorRole, SpaceRole targetRole)
+    [InlineData("Owner", "Admin")]
+    [InlineData("Owner", "Member")]
+    [InlineData("Admin", "Admin")]
+    [InlineData("Admin", "Member")]
+    public void The_owner_and_admins_remove_admins_and_members(string actorRole, string targetRole)
     {
-        var space = SpaceWith(actorRole, targetRole);
+        var space = SpaceWith(Role(actorRole), Role(targetRole));
 
-        var result = space.RemoveMember(ActorFor(actorRole), Target);
+        var result = space.RemoveMember(ActorFor(Role(actorRole)), Target);
 
         Assert.True(result.IsSuccess);
         Assert.DoesNotContain(space.Memberships, m => m.UserProfileId == Target);
@@ -302,11 +302,11 @@ public class SpaceTests
     }
 
     [Theory]
-    [InlineData(SpaceRole.Admin)]
-    [InlineData(SpaceRole.Member)]
-    public void An_admin_or_member_leaving_keeps_the_owner(SpaceRole role)
+    [InlineData("Admin")]
+    [InlineData("Member")]
+    public void An_admin_or_member_leaving_keeps_the_owner(string role)
     {
-        var space = SpaceWith(role, SpaceRole.Member);
+        var space = SpaceWith(Role(role), SpaceRole.Member);
 
         var result = space.Leave(Actor);
 
@@ -426,6 +426,8 @@ public class SpaceTests
     }
 
     private static UserProfileId ActorFor(SpaceRole actorRole) => actorRole == SpaceRole.Owner ? Owner.Id : Actor;
+
+    private static SpaceRole Role(string value) => SpaceRole.Create(value).Value;
 
     private static SpaceRole RoleOf(Space space, UserProfileId member) =>
         space.Memberships.Single(m => m.UserProfileId == member).Role;
