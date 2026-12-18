@@ -25,6 +25,8 @@ public sealed class Space
 
     public DateTimeOffset CreatedAt { get; private set; }
 
+    public int MembershipVersion { get; private set; }
+
     public IReadOnlyCollection<SpaceMembership> Memberships => _memberships;
 
     public static Result<Space> Create(string name, string? emoji, string? colour, UserProfile owner, DateTimeOffset now)
@@ -32,7 +34,7 @@ public sealed class Space
         var space = new Space { Id = new SpaceId(Guid.CreateVersion7(now)), CreatedAt = now };
 
         return space.ChangeSettings(name, emoji, colour)
-            .OnSuccess(created => created._memberships.Add(new SpaceMembership(created.Id, owner.Id, SpaceRole.Owner)));
+            .OnSuccess(created => created._memberships.Add(new SpaceMembership(created.Id, owner.Id, SpaceRole.Owner, now)));
     }
 
     public static Space CreatePersonal(UserProfile owner, DateTimeOffset now) =>
@@ -55,21 +57,15 @@ public sealed class Space
             });
     }
 
-    public Result<Space> Leave(UserProfileId member)
-    {
-        var membership = _memberships.SingleOrDefault(m => m.UserProfileId == member);
-        if (membership is null)
-        {
-            return Error.NotFound("The user is not a member of this space.");
-        }
+    public Result<Space> ChangeRole(UserProfileId actor, UserProfileId target, SpaceRole role) =>
+        throw new NotImplementedException();
 
-        if (membership.Role == SpaceRole.Owner && _memberships.Count > 1)
-        {
-            return Error.Conflict("The owner must hand over ownership before leaving a space with other members.");
-        }
+    public Result<Space> RemoveMember(UserProfileId actor, UserProfileId target) =>
+        throw new NotImplementedException();
 
-        _memberships.Remove(membership);
+    public Result<Space> Leave(UserProfileId member, UserProfileId? successor = null) =>
+        throw new NotImplementedException();
 
-        return this;
-    }
+    internal void AddMember(UserProfileId member, SpaceRole role, DateTimeOffset joinedAt) =>
+        _memberships.Add(new SpaceMembership(Id, member, role, joinedAt));
 }
