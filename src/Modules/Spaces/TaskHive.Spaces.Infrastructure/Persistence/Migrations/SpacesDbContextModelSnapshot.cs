@@ -16,7 +16,7 @@ partial class SpacesDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261215154031_AddSpaceAvatar";
+    public override string LastMigrationId => "20261218204821_AddMembershipJoinedAtAndVersion";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -44,6 +44,10 @@ partial class SpacesDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("Emoji")
                     .HasMaxLength(16)
                     .HasColumnType("nvarchar(16)");
+
+                b.Property<int>("MembershipVersion")
+                    .IsConcurrencyToken()
+                    .HasColumnType("int");
 
                 b.Property<string>("Name")
                     .IsRequired()
@@ -91,6 +95,9 @@ partial class SpacesDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<Guid>("UserProfileId")
                     .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTimeOffset>("JoinedAt")
+                    .HasColumnType("datetimeoffset");
 
                 b.Property<string>("Role")
                     .IsRequired()

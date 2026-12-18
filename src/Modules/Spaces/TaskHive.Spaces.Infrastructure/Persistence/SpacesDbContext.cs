@@ -53,6 +53,7 @@ public sealed class SpacesDbContext(DbContextOptions<SpacesDbContext> options, S
             space.Property(s => s.Name).HasMaxLength(SpaceName.MaxLength);
             space.Property(s => s.Emoji).HasMaxLength(SpaceEmoji.MaxLength);
             space.Property(s => s.Colour).HasMaxLength(SpaceColour.MaxLength);
+            space.Property(s => s.MembershipVersion).IsConcurrencyToken();
             space.HasMany(s => s.Memberships).WithOne().HasForeignKey(m => m.SpaceId);
         });
 
