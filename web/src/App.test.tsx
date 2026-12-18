@@ -21,6 +21,10 @@ const ada = { id: 'ada-id', name: 'Ada Lovelace', email: 'ada@example.test' }
 const personal = { id: 'space-id', name: 'Personal', role: 'Owner', emoji: null, colour: 'Blue' }
 const work = { id: 'work-id', name: 'Work', role: 'Owner', emoji: '🐝', colour: 'Teal' }
 const shared = { id: 'shared-id', name: 'Shared', role: 'Member', emoji: null, colour: 'Pink' }
+const adaMember = { id: 'ada-member', name: 'Ada Lovelace', email: 'ada@example.test', role: 'Owner', isYou: true }
+const bob = { id: 'bob-id', name: 'Bob', email: 'bob@example.test', role: 'Member', isYou: false }
+const cy = { id: 'cy-id', name: null, email: 'cy@example.test', role: 'Admin', isYou: false }
+const noContent = () => new Response(null, { status: 204 })
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status })
@@ -286,6 +290,7 @@ it('deletes a space only after its name is typed', async () => {
 it('shows an empty state when no space is left', async () => {
   signedInWith(
     json({ ...ada, spaces: [work] }),
+    json([adaMember]),
     new Response(null, { status: 204 }),
     json({ ...ada, spaces: [] }),
     json({ ...ada, spaces: [] }),
@@ -296,4 +301,152 @@ it('shows an empty state when no space is left', async () => {
 
   expect(await screen.findByText('You have no spaces yet.')).toBeDefined()
   expect(screen.getByRole('button', { name: '+ Add a Space' })).toBeDefined()
+})
+
+it('lists the members of the space', async () => {
+  const fetch = signedInWith(json({ ...ada, spaces: [personal] }), json([adaMember, cy, bob]))
+
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Members' }))
+
+  const members = await screen.findByRole('list', { name: 'Members' })
+  expect(within(members).getAllByRole('listitem').map((item) => item.firstChild?.textContent)).toEqual([
+    'Ada Lovelace (you) · Owner',
+    'cy@example.test · Admin',
+    'Bob · Member',
+  ])
+  expect(lastCall(fetch).url).toBe('https://api.example.test/api/v1/spaces/space-id/members')
+})
+
+it('promotes a member to admin and demotes an admin', async () => {
+  const fetch = signedInWith(
+    json({ ...ada, spaces: [personal] }),
+    json([adaMember, cy, bob]),
+    noContent(),
+    json([adaMember, cy, { ...bob, role: 'Admin' }]),
+    json({ ...ada, spaces: [personal] }),
+  )
+
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Members' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Make Bob an admin' }))
+
+  expect(await screen.findByRole('button', { name: 'Make Bob a member' })).toBeDefined()
+  expect(screen.getByRole('button', { name: 'Make cy@example.test a member' })).toBeDefined()
+  expect(fetch.mock.calls[2][0]).toBe('https://api.example.test/api/v1/spaces/space-id/members/bob-id')
+  expect(fetch.mock.calls[2][1].method).toBe('PUT')
+  expect(JSON.parse(fetch.mock.calls[2][1].body)).toEqual({ role: 'Admin' })
+})
+
+it('hands over ownership', async () => {
+  const fetch = signedInWith(
+    json({ ...ada, spaces: [personal] }),
+    json([adaMember, bob]),
+    noContent(),
+    json([{ ...adaMember, role: 'Admin' }, { ...bob, role: 'Owner' }]),
+    json({ ...ada, spaces: [{ ...personal, role: 'Admin' }] }),
+  )
+
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Members' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Make Bob owner' }))
+
+  expect(await screen.findByText('Bob · Owner')).toBeDefined()
+  expect(JSON.parse(fetch.mock.calls[2][1].body)).toEqual({ role: 'Owner' })
+  expect(screen.queryByRole('button', { name: /owner$/ })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Delete space' })).toBeNull()
+})
+
+it('removes a member', async () => {
+  const fetch = signedInWith(
+    json({ ...ada, spaces: [personal] }),
+    json([adaMember, bob]),
+    noContent(),
+    json([adaMember]),
+    json({ ...ada, spaces: [personal] }),
+  )
+
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Members' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Remove Bob' }))
+
+  await vi.waitFor(() => expect(screen.queryByText('Bob · Member')).toBeNull())
+  expect(fetch.mock.calls[2][0]).toBe('https://api.example.test/api/v1/spaces/space-id/members/bob-id')
+  expect(fetch.mock.calls[2][1].method).toBe('DELETE')
+})
+
+it('shows only an admin the controls an admin has', async () => {
+  signedInWith(json({ ...ada, spaces: [{ ...personal, role: 'Admin' }] }), json([{ ...adaMember, role: 'Admin' }, { ...cy, role: 'Owner' }, bob]))
+
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Members' }))
+
+  expect(await screen.findByRole('button', { name: 'Remove Bob' })).toBeDefined()
+  expect(screen.queryByRole('button', { name: 'Make Bob owner' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Remove cy@example.test' })).toBeNull()
+  expect(screen.queryByRole('button', { name: /Ada Lovelace/ })).toBeNull()
+})
+
+it('shows a member the members without controls', async () => {
+  signedInWith(json({ ...ada, spaces: [shared] }), json([{ ...cy, role: 'Owner' }, { ...adaMember, role: 'Member' }, bob]))
+
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Members' }))
+
+  expect(await screen.findByText('Bob · Member')).toBeDefined()
+  expect(screen.queryByRole('button', { name: /^(Make|Remove) / })).toBeNull()
+})
+
+it('shows the error when a member change fails', async () => {
+  signedInWith(
+    json({ ...ada, spaces: [personal] }),
+    json([adaMember, bob]),
+    json({ title: 'Only the owner and admins can remove members.' }, 403),
+  )
+
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Members' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Remove Bob' }))
+
+  expect((await screen.findByRole('alert')).textContent).toBe('Only the owner and admins can remove members.')
+})
+
+it('lets the owner name the next owner when leaving', async () => {
+  const fetch = signedInWith(
+    json({ ...ada, spaces: [work, personal] }),
+    json([adaMember, cy, bob]),
+    noContent(),
+    json({ ...ada, spaces: [personal] }),
+  )
+
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Leave space' }))
+  const leave = await screen.findByRole('group', { name: 'Leave space' })
+  expect(within(leave).getAllByRole('option').map((option) => option.textContent)).toEqual([
+    'Longest-standing admin or member',
+    'cy@example.test',
+    'Bob',
+  ])
+  fireEvent.change(within(leave).getByLabelText('Next owner'), { target: { value: 'bob-id' } })
+  fireEvent.click(within(leave).getByRole('button', { name: 'Leave' }))
+
+  expect(await screen.findByRole('heading', { name: 'Personal' })).toBeDefined()
+  expect(fetch.mock.calls[2][0]).toBe('https://api.example.test/api/v1/spaces/work-id/members/me?successorId=bob-id')
+  expect(fetch.mock.calls[2][1].method).toBe('DELETE')
+})
+
+it('lets the owner leave with the longest-standing member as the next owner', async () => {
+  const fetch = signedInWith(
+    json({ ...ada, spaces: [work, personal] }),
+    json([adaMember, bob]),
+    noContent(),
+    json({ ...ada, spaces: [personal] }),
+  )
+
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Leave space' }))
+  fireEvent.click(within(await screen.findByRole('group', { name: 'Leave space' })).getByRole('button', { name: 'Leave' }))
+
+  expect(await screen.findByRole('heading', { name: 'Personal' })).toBeDefined()
+  expect(fetch.mock.calls[2][0]).toBe('https://api.example.test/api/v1/spaces/work-id/members/me')
 })
