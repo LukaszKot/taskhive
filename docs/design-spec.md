@@ -1,6 +1,6 @@
 # TaskHive — Product & Design Specification
 
-**Date**: 2026-11-23 (exported 2026-12-15)
+**Date**: 2026-11-23 (exported 2026-12-18)
 **Status**: draft (living spec)
 **Owner**: Łukasz Kot (with Claude Code)
 **Jira**: PA-86 (epic), label `taskhive`
@@ -187,7 +187,7 @@ Collaboration runs at three levels: space, project and task. Delegation is a tas
 
 | Level | Role | Can do |
 | --- | --- | --- |
-| Space | Owner | Everything an admin can, plus deleting the space. If the owner leaves, an admin (else any member) becomes owner. |
+| Space | Owner | Everything an admin can, plus deleting the space. Can hand ownership to another member, who becomes owner while the former owner becomes an admin. An owner who leaves may name the next owner; otherwise the longest-standing admin (else the longest-standing member) becomes owner. |
 | Space | Admin | Invite, accept and remove members; promote or demote admins; manage space settings. Cannot remove the owner or transfer ownership. |
 | Space | Member | Create and join projects, assign tasks, comment, leave the space. |
 | Project | Manager | Edit project settings, colour and access; invite or remove people; grant manager rights; end and delete the project. The last manager must hand over before leaving. |
@@ -340,6 +340,7 @@ Newest first. Each row is one change you asked for, with the sections it touched
 
 | Date | Decision | Sections affected |
 | --- | --- | --- |
+| 2026-12-18 | The owner can hand ownership to another member and becomes an admin. An owner who leaves may name the next owner; otherwise the longest-standing admin, else the longest-standing member, becomes owner. | Collaboration |
 | 2026-12-15 | A space's avatar is an emoji and a colour. Members can leave a space, and it is deleted when its last member leaves. Only the owner deletes a space, after typing its name. A user who leaves, deletes or is removed from their last space gets a new empty space. | Domain model |
 | 2026-12-09 | Sign-up is by invitation only. Open self-service sign-up in the identity tenant is off; only people with a pending TaskHive invitation can create an account. | Integrations, sync and non-functional requirements |
 | 2026-12-02 | Boomerang added: a per-task switch. Completing the task starts a timer; Stop creates a clone due after the same time again, moved to 6:00 if it falls between 22:00 and 6:00. It excludes recurrence, the clone keeps pinned comments, and running timers show in their own group and a Priority rule. | Domain model, Core features (Personal views, Tasks), UI and UX |
