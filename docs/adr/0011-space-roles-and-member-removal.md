@@ -1,7 +1,7 @@
 # ADR-0011: Space roles, ownership hand-over and member removal
 
 **Date**: 2026-12-18
-**Status**: proposed
+**Status**: accepted
 **Deciders**: Łukasz Kot (with Claude Code)
 **Jira**: PA-114
 
