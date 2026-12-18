@@ -40,13 +40,15 @@ All of them sit under `SpaceMembershipFilter`, so a non-member gets 404 (ADR-000
 
 | Method and path | Result |
 | --- | --- |
-| `GET /api/v1/spaces/{spaceId}/members` | 200 with every member: ID, name, email, role and when they joined |
-| `PUT /api/v1/spaces/{spaceId}/members/{memberId}` with `{ "role": "Admin" }` | 200 with the member; 400 for an unknown role; 403; 404 |
+| `GET /api/v1/spaces/{spaceId}/members` | 200 with every member: ID, name, email, role, when they joined, and whether it is the caller (`isYou`) |
+| `PUT /api/v1/spaces/{spaceId}/members/{memberId}` with `{ "role": "Admin" }` | 204; 400 for an unknown role; 403; 404 |
 | `DELETE /api/v1/spaces/{spaceId}/members/{memberId}` | 204; 403; 404 |
 | `DELETE /api/v1/spaces/{spaceId}/members/me?successorId={memberId}` | 204; 404 when the successor isn't a member |
 
 - `memberId` is the member's user profile ID. `me` stays the caller's alias, as in ADR-0010, and a literal route segment wins over the `{memberId:guid}` template.
 - Removing yourself by your own ID is the same as leaving.
+- A role change answers 204, not the member: making someone owner changes two memberships, so clients re-read the list.
+- Roles are matched exactly: `Owner`, `Admin` or `Member`.
 - `successorId` is used only when the owner leaves. Without it, the earliest-joined admin becomes owner, else the earliest-joined member.
 
 ### "Longest-standing" needs a join date
