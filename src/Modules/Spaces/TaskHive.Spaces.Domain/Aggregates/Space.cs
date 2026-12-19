@@ -135,17 +135,17 @@ public sealed class Space
             return Error.NotFound("The user is not a member of this space.");
         }
 
-        var handOver = leaving.Role == SpaceRole.Owner && _memberships.Count > 1
-            ? NextOwner(member, successor).OnSuccess(next => next.ChangeRole(SpaceRole.Owner))
-            : Result.Success();
+        return Result.Success()
+            .OnSuccessIf(
+                leaving.Role == SpaceRole.Owner && _memberships.Count > 1,
+                () => NextOwner(member, successor).OnSuccess(next => next.ChangeRole(SpaceRole.Owner)))
+            .OnSuccess(() =>
+            {
+                _memberships.Remove(leaving);
+                MembershipVersion++;
 
-        return handOver.OnSuccess(() =>
-        {
-            _memberships.Remove(leaving);
-            MembershipVersion++;
-
-            return this;
-        });
+                return this;
+            });
     }
 
     internal void AddMember(UserProfileId member, SpaceRole role, DateTimeOffset joinedAt) =>
