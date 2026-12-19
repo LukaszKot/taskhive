@@ -85,6 +85,23 @@ public class SpaceMembersTests(ApiFixture fixture) : SpaceTestsBase(fixture), IC
         Assert.Equal(HttpStatusCode.OK, (await owner.GetAsync($"/api/v1/spaces/{spaceId}", Token)).StatusCode);
     }
 
+    [Theory]
+    [InlineData("Owner")]
+    [InlineData("Admin")]
+    [InlineData("Member")]
+    public async Task Removing_yourself_returns_400_and_keeps_you(string role)
+    {
+        var (owner, spaceId) = await OnboardedUserAsync();
+        var (caller, callerId) = role == "Owner"
+            ? (owner, (await MembersAsync(owner, spaceId)).Single(m => m.IsYou).Id)
+            : await MemberOfAsync(spaceId, role);
+
+        var response = await caller.DeleteAsync($"/api/v1/spaces/{spaceId}/members/{callerId}", Token);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(role, (await caller.GetFromJsonAsync<Space>($"/api/v1/spaces/{spaceId}", Token))!.Role);
+    }
+
     [Fact]
     public async Task The_owner_hands_over_ownership_and_becomes_an_admin()
     {

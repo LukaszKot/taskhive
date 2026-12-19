@@ -290,15 +290,21 @@ public class SpaceTests
         Assert.Equal(ErrorType.NotFound, result.Error?.Type);
     }
 
-    [Fact]
-    public void Removing_yourself_is_leaving()
+    [Theory]
+    [InlineData("Owner")]
+    [InlineData("Admin")]
+    [InlineData("Member")]
+    public void Removing_yourself_is_refused(string role)
     {
-        var space = SpaceWith(SpaceRole.Member, SpaceRole.Member);
+        var space = SpaceWith(Role(role), SpaceRole.Member);
+        var actor = ActorFor(Role(role));
+        var version = space.MembershipVersion;
 
-        var result = space.RemoveMember(Actor, Actor);
+        var result = space.RemoveMember(actor, actor);
 
-        Assert.True(result.IsSuccess);
-        Assert.DoesNotContain(space.Memberships, m => m.UserProfileId == Actor);
+        Assert.Equal(ErrorType.Validation, result.Error?.Type);
+        Assert.Contains(space.Memberships, m => m.UserProfileId == actor);
+        Assert.Equal(version, space.MembershipVersion);
     }
 
     [Theory]
