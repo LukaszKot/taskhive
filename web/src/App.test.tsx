@@ -353,8 +353,8 @@ it('hands over ownership', async () => {
 
   expect(await screen.findByText('Bob · Owner')).toBeDefined()
   expect(JSON.parse(fetch.mock.calls[2][1].body)).toEqual({ role: 'Owner' })
+  await vi.waitFor(() => expect(screen.queryByRole('button', { name: 'Delete space' })).toBeNull())
   expect(screen.queryByRole('button', { name: /owner$/ })).toBeNull()
-  expect(screen.queryByRole('button', { name: 'Delete space' })).toBeNull()
 })
 
 it('removes a member', async () => {
