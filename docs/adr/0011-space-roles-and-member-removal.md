@@ -30,6 +30,7 @@ The rules live on the `Space` aggregate. Each method takes the acting member and
 | Change the owner's role | only by handing over ownership | 403 | 403 |
 | Remove an admin or a member | yes | yes | 403 |
 | Remove the owner | n/a | 403 | 403 |
+| Remove yourself | 400, leave instead | 400, leave instead | 400, leave instead |
 | Leave | yes, a successor becomes owner | yes | yes |
 
 A target who isn't a member answers 404. Setting the role someone already has changes nothing and succeeds.
@@ -42,11 +43,11 @@ All of them sit under `SpaceMembershipFilter`, so a non-member gets 404 (ADR-000
 | --- | --- |
 | `GET /api/v1/spaces/{spaceId}/members` | 200 with every member: ID, name, email, role, when they joined, and whether it is the caller (`isYou`) |
 | `PUT /api/v1/spaces/{spaceId}/members/{memberId}` with `{ "role": "Admin" }` | 204; 400 for an unknown role; 403; 404 |
-| `DELETE /api/v1/spaces/{spaceId}/members/{memberId}` | 204; 403; 404 |
+| `DELETE /api/v1/spaces/{spaceId}/members/{memberId}` | 204; 400 when it is the caller; 403; 404 |
 | `DELETE /api/v1/spaces/{spaceId}/members/me?successorId={memberId}` | 204; 404 when the successor isn't a member |
 
 - `memberId` is the member's user profile ID. `me` stays the caller's alias, as in ADR-0010, and a literal route segment wins over the `{memberId:guid}` template.
-- Removing yourself by your own ID is the same as leaving.
+- Removing yourself by your own ID answers 400: a member leaves only through `members/me`. Leaving and removing stay two operations with their own rules, and only leaving deletes the space when the last member goes or names the next owner.
 - A role change answers 204, not the member: making someone owner changes two memberships, so clients re-read the list.
 - Roles are matched exactly: `Owner`, `Admin` or `Member`.
 - `successorId` is used only when the owner leaves. Without it, the earliest-joined admin becomes owner, else the earliest-joined member.

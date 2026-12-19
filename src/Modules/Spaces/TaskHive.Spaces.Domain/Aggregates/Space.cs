@@ -101,7 +101,7 @@ public sealed class Space
     {
         if (actor == target)
         {
-            return Leave(actor);
+            return Error.Validation("Leave the space to remove yourself.");
         }
 
         var acting = MembershipOf(actor);
