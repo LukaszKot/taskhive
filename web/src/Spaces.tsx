@@ -10,6 +10,14 @@ export interface Space {
 
 export type Api = (path: string, method?: string, body?: unknown) => Promise<Response>
 
+interface Member {
+  id: string
+  name: string | null
+  email: string | null
+  role: Space['role']
+  isYou: boolean
+}
+
 const colours: Record<string, string> = {
   Red: '#e5484d',
   Orange: '#f76b15',
@@ -139,7 +147,15 @@ export function SpacePanel({
           onSave={(settings) => send(path, 'PUT', settings, space.id)}
         />
       )}
-      <button onClick={() => send(`${path}/members/me`, 'DELETE')}>Leave space</button>
+      <Members key={`members-${space.id}`} space={space} api={api} onChanged={() => onChanged(space.id)} />
+      <LeaveSpace
+        key={`leave-${space.id}`}
+        space={space}
+        api={api}
+        onLeave={(successorId) =>
+          send(`${path}/members/me${successorId ? `?successorId=${successorId}` : ''}`, 'DELETE')
+        }
+      />
       {space.role === 'Owner' && <DeleteSpace key={space.id} space={space} onDelete={() => send(path, 'DELETE')} />}
       {error && <p role="alert">{error}</p>}
     </section>
@@ -183,6 +199,123 @@ function SpaceSettings({
       <button type="submit">Save</button>
     </form>
   )
+}
+
+function Members({ space, api, onChanged }: { space: Space; api: Api; onChanged: () => void }) {
+  const [members, setMembers] = useState<Member[]>()
+  const [error, setError] = useState<string>()
+  const path = `/api/v1/spaces/${space.id}/members`
+
+  async function load() {
+    const response = await api(path)
+    if (!response.ok) {
+      setError(await problemTitle(response))
+      return
+    }
+    setMembers((await response.json()) as Member[])
+  }
+
+  async function change(member: Member, method: string, body?: unknown) {
+    const response = await api(`${path}/${member.id}`, method, body)
+    if (!response.ok) {
+      setError(await problemTitle(response))
+      return
+    }
+    setError(undefined)
+    await load()
+    onChanged()
+  }
+
+  if (!members) {
+    return <button onClick={load}>Members</button>
+  }
+
+  const manages = space.role !== 'Member'
+
+  return (
+    <section>
+      <ul aria-label="Members">
+        {members.map((member) => {
+          const name = memberName(member)
+          return (
+            <li key={member.id}>
+              <span>
+                {name}
+                {member.isYou && ' (you)'} · {member.role}
+              </span>
+              {manages && !member.isYou && member.role !== 'Owner' && (
+                <>
+                  {member.role === 'Admin' ? (
+                    <button onClick={() => change(member, 'PUT', { role: 'Member' })}>Make {name} a member</button>
+                  ) : (
+                    <button onClick={() => change(member, 'PUT', { role: 'Admin' })}>Make {name} an admin</button>
+                  )}
+                  {space.role === 'Owner' && (
+                    <button onClick={() => change(member, 'PUT', { role: 'Owner' })}>Make {name} owner</button>
+                  )}
+                  <button onClick={() => change(member, 'DELETE')}>Remove {name}</button>
+                </>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+      {error && <p role="alert">{error}</p>}
+    </section>
+  )
+}
+
+function LeaveSpace({
+  space,
+  api,
+  onLeave,
+}: {
+  space: Space
+  api: Api
+  onLeave: (successorId?: string) => void
+}) {
+  const [others, setOthers] = useState<Member[]>()
+  const [successorId, setSuccessorId] = useState('')
+
+  async function start() {
+    if (space.role !== 'Owner') {
+      onLeave()
+      return
+    }
+    const response = await api(`/api/v1/spaces/${space.id}/members`)
+    const members = response.ok ? ((await response.json()) as Member[]).filter((member) => !member.isYou) : []
+    if (members.length === 0) {
+      onLeave()
+      return
+    }
+    setOthers(members)
+  }
+
+  if (!others) {
+    return <button onClick={start}>Leave space</button>
+  }
+
+  return (
+    <div role="group" aria-label="Leave space">
+      <label>
+        Next owner
+        <select value={successorId} onChange={(e) => setSuccessorId(e.target.value)}>
+          <option value="">Longest-standing admin or member</option>
+          {others.map((member) => (
+            <option key={member.id} value={member.id}>
+              {memberName(member)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <button onClick={() => onLeave(successorId || undefined)}>Leave</button>
+      <button onClick={() => setOthers(undefined)}>Cancel</button>
+    </div>
+  )
+}
+
+function memberName(member: Member): string {
+  return member.name ?? member.email ?? 'Unnamed member'
 }
 
 function DeleteSpace({ space, onDelete }: { space: Space; onDelete: () => void }) {

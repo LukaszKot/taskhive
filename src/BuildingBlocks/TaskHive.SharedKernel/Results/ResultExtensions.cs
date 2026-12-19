@@ -14,6 +14,9 @@ public static class ResultExtensions
 
     public static Result OnSuccess(this Result result, Func<Result> next) => result.IsSuccess ? next() : result;
 
+    public static Result OnSuccessIf(this Result result, bool condition, Func<Result> next) =>
+        result.IsSuccess && condition ? next() : result;
+
     public static Result<TOut> OnSuccess<TOut>(this Result result, Func<TOut> map) =>
         result.IsSuccess ? map() : result.Error!;
 

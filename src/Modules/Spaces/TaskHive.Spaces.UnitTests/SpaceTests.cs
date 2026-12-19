@@ -10,6 +10,12 @@ public class SpaceTests
 
     private static readonly UserProfile Owner = UserProfile.Create("oid", "Ada", "ada@example.test", Now);
 
+    private static readonly UserProfileId Actor = new(Guid.CreateVersion7(Now.AddSeconds(1)));
+
+    private static readonly UserProfileId Target = new(Guid.CreateVersion7(Now.AddSeconds(2)));
+
+    private static readonly UserProfileId Stranger = new(Guid.CreateVersion7(Now.AddSeconds(3)));
+
     [Fact]
     public void A_personal_space_is_named_Personal()
     {
@@ -126,4 +132,309 @@ public class SpaceTests
         Assert.Equal(ErrorType.NotFound, result.Error?.Type);
         Assert.Single(space.Memberships);
     }
+
+    [Fact]
+    public void A_new_membership_records_when_the_owner_joined()
+    {
+        var space = Space.CreatePersonal(Owner, Now);
+
+        Assert.Equal(Now, Assert.Single(space.Memberships).JoinedAt);
+    }
+
+    [Theory]
+    [InlineData("Owner", "Member", "Admin")]
+    [InlineData("Owner", "Admin", "Member")]
+    [InlineData("Admin", "Member", "Admin")]
+    [InlineData("Admin", "Admin", "Member")]
+    public void The_owner_and_admins_promote_and_demote(string actorRole, string from, string to)
+    {
+        var space = SpaceWith(Role(actorRole), Role(from));
+
+        var result = space.ChangeRole(ActorFor(Role(actorRole)), Target, Role(to));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(Role(to), RoleOf(space, Target));
+    }
+
+    [Theory]
+    [InlineData("Member", "Admin")]
+    [InlineData("Admin", "Member")]
+    public void A_member_cannot_change_roles(string from, string to)
+    {
+        var space = SpaceWith(SpaceRole.Member, Role(from));
+
+        var result = space.ChangeRole(Actor, Target, Role(to));
+
+        Assert.Equal(ErrorType.Forbidden, result.Error?.Type);
+        Assert.Equal(Role(from), RoleOf(space, Target));
+    }
+
+    [Fact]
+    public void An_admin_cannot_change_the_owners_role()
+    {
+        var space = SpaceWith(SpaceRole.Admin, SpaceRole.Member);
+
+        var result = space.ChangeRole(Actor, Owner.Id, SpaceRole.Member);
+
+        Assert.Equal(ErrorType.Forbidden, result.Error?.Type);
+        Assert.Equal(SpaceRole.Owner, RoleOf(space, Owner.Id));
+    }
+
+    [Fact]
+    public void The_owner_cannot_demote_themselves()
+    {
+        var space = SpaceWith(SpaceRole.Admin, SpaceRole.Member);
+
+        var result = space.ChangeRole(Owner.Id, Owner.Id, SpaceRole.Admin);
+
+        Assert.Equal(ErrorType.Forbidden, result.Error?.Type);
+        Assert.Equal(SpaceRole.Owner, RoleOf(space, Owner.Id));
+    }
+
+    [Theory]
+    [InlineData("Admin")]
+    [InlineData("Member")]
+    public void The_owner_hands_over_ownership_and_becomes_an_admin(string targetRole)
+    {
+        var space = SpaceWith(SpaceRole.Admin, Role(targetRole));
+
+        var result = space.ChangeRole(Owner.Id, Target, SpaceRole.Owner);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(SpaceRole.Owner, RoleOf(space, Target));
+        Assert.Equal(SpaceRole.Admin, RoleOf(space, Owner.Id));
+        Assert.Single(space.Memberships, m => m.Role == SpaceRole.Owner);
+    }
+
+    [Theory]
+    [InlineData("Admin")]
+    [InlineData("Member")]
+    public void Only_the_owner_hands_over_ownership(string actorRole)
+    {
+        var space = SpaceWith(Role(actorRole), SpaceRole.Member);
+
+        var result = space.ChangeRole(Actor, Target, SpaceRole.Owner);
+
+        Assert.Equal(ErrorType.Forbidden, result.Error?.Type);
+        Assert.Equal(SpaceRole.Owner, RoleOf(space, Owner.Id));
+        Assert.Equal(SpaceRole.Member, RoleOf(space, Target));
+    }
+
+    [Fact]
+    public void Giving_someone_the_role_they_have_changes_nothing()
+    {
+        var space = SpaceWith(SpaceRole.Admin, SpaceRole.Admin);
+        var version = space.MembershipVersion;
+
+        var result = space.ChangeRole(Actor, Target, SpaceRole.Admin);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(SpaceRole.Admin, RoleOf(space, Target));
+        Assert.Equal(version, space.MembershipVersion);
+    }
+
+    [Fact]
+    public void Changing_the_role_of_someone_who_is_not_a_member_is_not_found()
+    {
+        var space = SpaceWith(SpaceRole.Admin, SpaceRole.Member);
+
+        var result = space.ChangeRole(Actor, Stranger, SpaceRole.Admin);
+
+        Assert.Equal(ErrorType.NotFound, result.Error?.Type);
+    }
+
+    [Theory]
+    [InlineData("Owner", "Admin")]
+    [InlineData("Owner", "Member")]
+    [InlineData("Admin", "Admin")]
+    [InlineData("Admin", "Member")]
+    public void The_owner_and_admins_remove_admins_and_members(string actorRole, string targetRole)
+    {
+        var space = SpaceWith(Role(actorRole), Role(targetRole));
+
+        var result = space.RemoveMember(ActorFor(Role(actorRole)), Target);
+
+        Assert.True(result.IsSuccess);
+        Assert.DoesNotContain(space.Memberships, m => m.UserProfileId == Target);
+    }
+
+    [Fact]
+    public void A_member_cannot_remove_anyone()
+    {
+        var space = SpaceWith(SpaceRole.Member, SpaceRole.Member);
+
+        var result = space.RemoveMember(Actor, Target);
+
+        Assert.Equal(ErrorType.Forbidden, result.Error?.Type);
+        Assert.Contains(space.Memberships, m => m.UserProfileId == Target);
+    }
+
+    [Fact]
+    public void An_admin_cannot_remove_the_owner()
+    {
+        var space = SpaceWith(SpaceRole.Admin, SpaceRole.Member);
+
+        var result = space.RemoveMember(Actor, Owner.Id);
+
+        Assert.Equal(ErrorType.Forbidden, result.Error?.Type);
+        Assert.Equal(SpaceRole.Owner, RoleOf(space, Owner.Id));
+    }
+
+    [Fact]
+    public void Removing_someone_who_is_not_a_member_is_not_found()
+    {
+        var space = SpaceWith(SpaceRole.Admin, SpaceRole.Member);
+
+        var result = space.RemoveMember(Actor, Stranger);
+
+        Assert.Equal(ErrorType.NotFound, result.Error?.Type);
+    }
+
+    [Theory]
+    [InlineData("Owner")]
+    [InlineData("Admin")]
+    [InlineData("Member")]
+    public void Removing_yourself_is_refused(string role)
+    {
+        var space = SpaceWith(Role(role), SpaceRole.Member);
+        var actor = ActorFor(Role(role));
+        var version = space.MembershipVersion;
+
+        var result = space.RemoveMember(actor, actor);
+
+        Assert.Equal(ErrorType.Validation, result.Error?.Type);
+        Assert.Contains(space.Memberships, m => m.UserProfileId == actor);
+        Assert.Equal(version, space.MembershipVersion);
+    }
+
+    [Theory]
+    [InlineData("Admin")]
+    [InlineData("Member")]
+    public void An_admin_or_member_leaving_keeps_the_owner(string role)
+    {
+        var space = SpaceWith(Role(role), SpaceRole.Member);
+
+        var result = space.Leave(Actor);
+
+        Assert.True(result.IsSuccess);
+        Assert.DoesNotContain(space.Memberships, m => m.UserProfileId == Actor);
+        Assert.Equal(SpaceRole.Owner, RoleOf(space, Owner.Id));
+    }
+
+    [Fact]
+    public void The_owner_leaving_makes_the_earliest_joined_admin_owner()
+    {
+        var space = Space.CreatePersonal(Owner, Now);
+        space.AddMember(Actor, SpaceRole.Member, Now.AddDays(1));
+        space.AddMember(Target, SpaceRole.Admin, Now.AddDays(3));
+        space.AddMember(Stranger, SpaceRole.Admin, Now.AddDays(2));
+
+        var result = space.Leave(Owner.Id);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(SpaceRole.Owner, RoleOf(space, Stranger));
+        Assert.Equal(SpaceRole.Admin, RoleOf(space, Target));
+        Assert.Equal(SpaceRole.Member, RoleOf(space, Actor));
+    }
+
+    [Fact]
+    public void The_owner_leaving_without_admins_makes_the_earliest_joined_member_owner()
+    {
+        var space = Space.CreatePersonal(Owner, Now);
+        space.AddMember(Actor, SpaceRole.Member, Now.AddDays(2));
+        space.AddMember(Target, SpaceRole.Member, Now.AddDays(1));
+
+        var result = space.Leave(Owner.Id);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(SpaceRole.Owner, RoleOf(space, Target));
+        Assert.Equal(SpaceRole.Member, RoleOf(space, Actor));
+    }
+
+    [Fact]
+    public void The_owner_leaving_hands_over_to_the_member_they_name()
+    {
+        var space = Space.CreatePersonal(Owner, Now);
+        space.AddMember(Actor, SpaceRole.Admin, Now.AddDays(1));
+        space.AddMember(Target, SpaceRole.Member, Now.AddDays(2));
+
+        var result = space.Leave(Owner.Id, Target);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(SpaceRole.Owner, RoleOf(space, Target));
+        Assert.Equal(SpaceRole.Admin, RoleOf(space, Actor));
+        Assert.DoesNotContain(space.Memberships, m => m.UserProfileId == Owner.Id);
+    }
+
+    [Fact]
+    public void The_owner_cannot_name_a_successor_who_is_not_a_member()
+    {
+        var space = SpaceWith(SpaceRole.Admin, SpaceRole.Member);
+
+        var result = space.Leave(Owner.Id, Stranger);
+
+        Assert.Equal(ErrorType.NotFound, result.Error?.Type);
+        Assert.Equal(SpaceRole.Owner, RoleOf(space, Owner.Id));
+    }
+
+    [Fact]
+    public void The_owner_cannot_name_themselves_as_successor()
+    {
+        var space = SpaceWith(SpaceRole.Admin, SpaceRole.Member);
+
+        var result = space.Leave(Owner.Id, Owner.Id);
+
+        Assert.Equal(ErrorType.Validation, result.Error?.Type);
+        Assert.Equal(SpaceRole.Owner, RoleOf(space, Owner.Id));
+    }
+
+    [Fact]
+    public void Every_membership_change_moves_the_membership_version()
+    {
+        var space = SpaceWith(SpaceRole.Admin, SpaceRole.Member);
+        var versions = new List<int> { space.MembershipVersion };
+
+        space.ChangeRole(Owner.Id, Target, SpaceRole.Admin);
+        versions.Add(space.MembershipVersion);
+        space.ChangeRole(Owner.Id, Target, SpaceRole.Owner);
+        versions.Add(space.MembershipVersion);
+        space.RemoveMember(Target, Actor);
+        versions.Add(space.MembershipVersion);
+        space.Leave(Target);
+        versions.Add(space.MembershipVersion);
+
+        Assert.Equal(versions.Count, versions.Distinct().Count());
+    }
+
+    [Fact]
+    public void A_refused_change_keeps_the_membership_version()
+    {
+        var space = SpaceWith(SpaceRole.Member, SpaceRole.Admin);
+        var version = space.MembershipVersion;
+
+        space.ChangeRole(Actor, Target, SpaceRole.Member);
+        space.RemoveMember(Actor, Target);
+
+        Assert.Equal(version, space.MembershipVersion);
+    }
+
+    private static Space SpaceWith(SpaceRole actorRole, SpaceRole targetRole)
+    {
+        var space = Space.CreatePersonal(Owner, Now);
+        if (actorRole != SpaceRole.Owner)
+        {
+            space.AddMember(Actor, actorRole, Now.AddDays(1));
+        }
+
+        space.AddMember(Target, targetRole, Now.AddDays(2));
+
+        return space;
+    }
+
+    private static UserProfileId ActorFor(SpaceRole actorRole) => actorRole == SpaceRole.Owner ? Owner.Id : Actor;
+
+    private static SpaceRole Role(string value) => SpaceRole.Create(value).Value;
+
+    private static SpaceRole RoleOf(Space space, UserProfileId member) =>
+        space.Memberships.Single(m => m.UserProfileId == member).Role;
 }

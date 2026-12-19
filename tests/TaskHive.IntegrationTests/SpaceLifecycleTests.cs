@@ -1,14 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
 
-using Microsoft.Data.SqlClient;
-
 namespace TaskHive.IntegrationTests;
 
-public class SpaceLifecycleTests(ApiFixture fixture) : IClassFixture<ApiFixture>
+public class SpaceLifecycleTests(ApiFixture fixture) : SpaceTestsBase(fixture), IClassFixture<ApiFixture>
 {
-    private static CancellationToken Token => TestContext.Current.CancellationToken;
-
     [Fact]
     public async Task Create_adds_a_space_owned_by_the_caller()
     {
@@ -65,7 +61,7 @@ public class SpaceLifecycleTests(ApiFixture fixture) : IClassFixture<ApiFixture>
     [Fact]
     public async Task Create_before_onboarding_returns_404()
     {
-        using var client = await fixture.CreateClientForAsync(Guid.NewGuid().ToString());
+        using var client = await Fixture.CreateClientForAsync(Guid.NewGuid().ToString());
 
         var response = await client.PostAsJsonAsync("/api/v1/spaces", new { name = "Work" }, Token);
 
@@ -146,18 +142,6 @@ public class SpaceLifecycleTests(ApiFixture fixture) : IClassFixture<ApiFixture>
     }
 
     [Fact]
-    public async Task The_owner_cannot_leave_while_others_remain()
-    {
-        var (owner, spaceId) = await OnboardedUserAsync();
-        await MemberOfAsync(spaceId, "Member");
-
-        var response = await owner.DeleteAsync($"/api/v1/spaces/{spaceId}/members/me", Token);
-
-        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await owner.GetAsync($"/api/v1/spaces/{spaceId}", Token)).StatusCode);
-    }
-
-    [Fact]
     public async Task The_owner_deletes_the_space_for_every_member()
     {
         var (owner, personal) = await OnboardedUserAsync();
@@ -198,82 +182,4 @@ public class SpaceLifecycleTests(ApiFixture fixture) : IClassFixture<ApiFixture>
 
         Assert.Equal(0, await RowsOfSpaceAsync(work));
     }
-
-    private async Task<(HttpClient Client, Guid PersonalSpaceId)> OnboardedUserAsync(string? userId = null)
-    {
-        var client = await fixture.CreateClientForAsync(userId ?? Guid.NewGuid().ToString());
-        var response = await client.PostAsync("/api/v1/me", null, Token);
-        response.EnsureSuccessStatusCode();
-
-        return (client, Assert.Single(await SpacesOfAsync(client)).Id);
-    }
-
-    private async Task<(HttpClient Client, string UserId)> MemberOfAsync(Guid spaceId, string role)
-    {
-        var userId = Guid.NewGuid().ToString();
-        var (client, _) = await OnboardedUserAsync(userId);
-
-        await using var connection = new SqlConnection(fixture.DatabaseConnectionString);
-        await connection.OpenAsync(Token);
-        await using var command = new SqlCommand(
-            """
-            INSERT INTO spaces.Memberships (SpaceId, UserProfileId, Role)
-            SELECT @spaceId, Id, @role FROM spaces.UserProfiles WHERE ExternalId = @userId;
-            """,
-            connection);
-        command.Parameters.AddWithValue("@spaceId", spaceId);
-        command.Parameters.AddWithValue("@role", role);
-        command.Parameters.AddWithValue("@userId", userId);
-        Assert.Equal(1, await command.ExecuteNonQueryAsync(Token));
-
-        return (client, userId);
-    }
-
-    private static async Task<Guid> CreateSpaceAsync(HttpClient client, string name)
-    {
-        var response = await client.PostAsJsonAsync("/api/v1/spaces", new { name }, Token);
-        response.EnsureSuccessStatusCode();
-
-        return (await response.Content.ReadFromJsonAsync<Space>(Token))!.Id;
-    }
-
-    private static async Task<IReadOnlyList<Space>> SpacesOfAsync(HttpClient client) =>
-        (await client.GetFromJsonAsync<Me>("/api/v1/me", Token))!.Spaces;
-
-    private async Task<int> RowsOfSpaceAsync(Guid spaceId)
-    {
-        await using var connection = new SqlConnection(fixture.DatabaseConnectionString);
-        await connection.OpenAsync(Token);
-
-        var tables = new List<string> { "[spaces].[Spaces] WHERE [Id] = @spaceId" };
-        await using (var columns = new SqlCommand(
-            """
-            SELECT QUOTENAME(c.TABLE_SCHEMA) + '.' + QUOTENAME(c.TABLE_NAME)
-            FROM INFORMATION_SCHEMA.COLUMNS c
-            JOIN INFORMATION_SCHEMA.TABLES t ON t.TABLE_SCHEMA = c.TABLE_SCHEMA AND t.TABLE_NAME = c.TABLE_NAME
-            WHERE c.COLUMN_NAME = 'SpaceId' AND t.TABLE_TYPE = 'BASE TABLE';
-            """,
-            connection))
-        await using (var reader = await columns.ExecuteReaderAsync(Token))
-        {
-            while (await reader.ReadAsync(Token))
-            {
-                tables.Add($"{reader.GetString(0)} WHERE [SpaceId] = @spaceId");
-            }
-        }
-
-        var rows = 0;
-        foreach (var table in tables)
-        {
-            await using var count = new SqlCommand($"SELECT COUNT(*) FROM {table};", connection);
-            count.Parameters.AddWithValue("@spaceId", spaceId);
-            rows += (int)(await count.ExecuteScalarAsync(Token))!;
-        }
-
-        return rows;
-    }
-
-    private sealed record Me(IReadOnlyList<Space> Spaces);
-
-    private sealed record Space(Guid Id, string Name, string Role, string? Emoji, string Colour);
 }

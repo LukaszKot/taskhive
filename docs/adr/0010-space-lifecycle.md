@@ -39,7 +39,7 @@ A user can belong to many spaces (ADR-0007), but until now each user had only th
 ### Leaving and deleting
 
 - Leaving deletes the caller's membership, so it is a `DELETE` on `members/me`. PA-114's member removal uses the same resource, `DELETE /api/v1/spaces/{spaceId}/members/{memberId}`, with `me` as the caller's alias. When no member remains, the space is removed the same way as a delete: every module's `ISpaceDataEraser`, then the space (ADR-0007).
-- An owner may leave only as the last member. While other members remain, leaving answers 409, and the owner has to hand over ownership first. PA-114 replaces this with the spec's automatic promotion.
+- An owner may leave only as the last member. While other members remain, leaving answers 409, and the owner has to hand over ownership first. PA-114 replaces this with the spec's automatic promotion (ADR-0011).
 - The typed name is a check in the client only. The server enforces that only the owner deletes.
 
 ### "A user always has at least one space" is a policy that reacts to events (PA-497)
@@ -86,4 +86,4 @@ A user can belong to many spaces (ADR-0007), but until now each user had only th
 - An owner can't leave a shared space until PA-114.
 
 ### Risks
-- **Leave and delete race.** Two members leaving at the same time can each see the other still there, leaving an empty space behind. Only reachable once invitations exist (PA-113). Revisit with PA-114.
+- **Leave and delete race.** Two members leaving at the same time can each see the other still there, leaving an empty space behind. Only reachable once invitations exist (PA-113). Closed by the membership concurrency token in ADR-0011.

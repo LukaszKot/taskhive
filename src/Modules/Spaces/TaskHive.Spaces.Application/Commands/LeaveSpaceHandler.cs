@@ -2,6 +2,7 @@ using Mediator;
 
 using TaskHive.SharedKernel.Results;
 using TaskHive.Spaces.Contracts;
+using TaskHive.Spaces.Domain.ValueObjects;
 
 namespace TaskHive.Spaces.Application.Commands;
 
@@ -17,6 +18,8 @@ public sealed class LeaveSpaceHandler(ISpacesDbContext db, SpaceRemoval removal)
             return Result.Success();
         }
 
-        return space.Leave(caller.UserProfileId);
+        var successor = command.SuccessorId is { } id ? new UserProfileId(id) : (UserProfileId?)null;
+
+        return space.Leave(caller.UserProfileId, successor);
     }
 }
