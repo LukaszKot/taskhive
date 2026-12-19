@@ -98,6 +98,41 @@ public class ResultTests
     }
 
     [Fact]
+    public void On_success_if_runs_the_step_when_the_condition_holds()
+    {
+        var calls = 0;
+
+        var succeeded = Result.Success().OnSuccessIf(true, () => { calls++; return Result.Success(); });
+        var failed = Result.Success().OnSuccessIf(true, () => Result.Failure(EmojiError));
+
+        Assert.Equal(1, calls);
+        Assert.True(succeeded.IsSuccess);
+        Assert.Same(EmojiError, failed.Error);
+    }
+
+    [Fact]
+    public void On_success_if_skips_the_step_when_the_condition_fails()
+    {
+        var calls = 0;
+
+        var result = Result.Success().OnSuccessIf(false, () => { calls++; return Result.Failure(EmojiError); });
+
+        Assert.Equal(0, calls);
+        Assert.True(result.IsSuccess);
+    }
+
+    [Fact]
+    public void On_success_if_runs_nothing_after_a_failure()
+    {
+        var calls = 0;
+
+        var result = Result.Failure(NameError).OnSuccessIf(true, () => { calls++; return Result.Success(); });
+
+        Assert.Equal(0, calls);
+        Assert.Same(NameError, result.Error);
+    }
+
+    [Fact]
     public void A_typed_tap_sees_the_value_and_keeps_it()
     {
         var seen = 0;
