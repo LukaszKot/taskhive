@@ -45,3 +45,13 @@ output "web_client_id" {
 output "ios_client_id" {
   value = azuread_application.ios.client_id
 }
+
+output "service_bus_namespace" {
+  description = "The Service Bus namespace for background work."
+  value       = azurerm_servicebus_namespace.app.name
+}
+
+output "service_bus_queue" {
+  description = "The queue the API publishes background work to and consumes it from."
+  value       = azurerm_servicebus_queue.background_work.name
+}
