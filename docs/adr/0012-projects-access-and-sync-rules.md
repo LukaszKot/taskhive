@@ -1,4 +1,4 @@
-# ADR-0012: Projects: access and roles enforced by per-table sync rules, removals on pull, member departure
+# ADR-0012: Projects: access and roles enforced by per-table sync rules, removals on pull, member departure through the outbox
 
 **Date**: 2026-12-20
 **Status**: proposed
@@ -27,7 +27,7 @@ The sync engine from PA-109 (ADR-0009) can't enforce any of this yet:
 - It returns no removals, the rows a caller can no longer see, which ADR-0003 requires.
 - It has no server clock.
 
-ADR-0011 left an in-process hook for a departing member, to be added with its first implementation. ADR-0007 and ADR-0008 note that module saves aren't atomic, and that a command spanning modules will need a shared transaction. The departure hook is the first such command.
+ADR-0011 planned an in-process hook for a departing member, called by Spaces in the same transaction as the removal. That needs a transaction across module DbContexts, which ADR-0007 rules out. Modules stay independent instead: a departure reaches Work as an event through the outbox (PA-257), as ADR-0010 already does for `MemberLeftSpace`.
 
 ## Decision
 
@@ -132,7 +132,7 @@ A row reaches a caller only when its `ChangeSeq` moves past the caller's cursor.
 
 - an access change;
 - a membership being added or removed;
-- the departure hook.
+- handling a departure.
 
 A caller who loses access then pulls removals. A caller who gains access pulls rows they had skipped earlier.
 
@@ -140,28 +140,22 @@ The touches are tracked changes in the same save, not `ExecuteUpdate`. A separat
 
 Because every membership write touches the project row, its `rowversion` also serialises the last-Manager rule. Two Managers demoting themselves at once can't both commit. The loser gets 409, retries, and is rejected.
 
-### One transaction for a command
+### Member departure through the outbox
 
-`UnitOfWorkBehavior` now saves every module's DbContext in **one transaction**:
+There is **no transaction across modules**; ADR-0007 stands. This replaces ADR-0011's in-process hook.
 
-- All module DbContexts share one scoped `SqlConnection`.
-- The behaviour opens the transaction inside the execution strategy, saves each context without accepting its changes, commits, and then accepts them.
-- This replaces ADR-0007's "no transaction across the modules' DbContexts" and settles ADR-0008's note.
-
-### Member departure
-
-`ISpaceMemberDeparture` in SharedKernel is the hook ADR-0011 planned:
-
-```csharp
-Task DepartedAsync(SpaceId spaceId, UserProfileId memberId, UserProfileId ownerId, CancellationToken cancellationToken)
-```
-
-- **When it runs:** `RemoveMemberHandler` and `LeaveSpaceHandler` call it after the Spaces change. Thanks to the shared transaction, both commit together. When the last member leaves, the space is deleted through `ISpaceDataEraser` instead.
-- **Work's implementation:**
+- **Spaces publishes** `MemberLeftSpace` and `MemberRemovedFromSpace` (space ID and user profile ID) through the outbox of PA-257. The outbox message is written in the same Spaces transaction as the membership change. `MemberLeftSpace` is the event ADR-0010 already plans; PA-116 adds whichever of the two isn't published yet. When the last member leaves, the space is deleted through `ISpaceDataEraser` instead, and no departure is handled.
+- **Work consumes** both events, through Spaces.Contracts:
   - It tombstones the person's project memberships and preferences. Their projects are kept.
-  - Where they were the last Manager, the space owner becomes Manager. This includes their private projects, which stay private to the new Manager. When the owner is the one leaving, this is the owner they handed over to.
-  - Everything is server-stamped and touched.
-- Work also registers the first **`ISpaceDataEraser`**. It hard-deletes preferences, members and projects with `IgnoreQueryFilters`, ignoring both the `Space` and `NotDeleted` filters.
+  - Where they were the last Manager, the space owner becomes Manager. This includes their private projects, which stay private to the new Manager. The owner is read from Spaces when the event is handled, so an owner who left has already been replaced by the one they named.
+  - Everything is server-stamped and touched, so other members pull the change.
+  - Handling is idempotent: a duplicate finds no live rows of that person and the owner already a Manager, and changes nothing.
+- **Until the event is handled**, the departed person still has project rows. They can't use them: every sync call goes through `SpaceMembershipFilter`, which answers 404 to anyone outside the space. A Manager adding someone at the moment they leave is cleaned up the same way, because the event is handled after both commit.
+- PA-116 is therefore blocked by PA-257.
+
+### The first space data eraser
+
+Work registers the first **`ISpaceDataEraser`**. It hard-deletes preferences, members and projects with `IgnoreQueryFilters`, ignoring both the `Space` and `NotDeleted` filters.
 
 ## Alternatives Considered
 
@@ -183,27 +177,28 @@ Task DepartedAsync(SpaceId spaceId, UserProfileId memberId, UserProfileId ownerI
 ### Alternative 4: Space owner and admins act as Manager of every project
 - **Pros**: Nobody gets locked out of a project.
 - **Cons**: Contradicts "Private: the creator only".
-- **Why not**: The departure hook already hands manager-less projects to the space owner.
+- **Why not**: The departure handling already hands manager-less projects to the space owner.
 
-### Alternative 5: An outbox event for departures
-- **Pros**: The modules stay decoupled.
-- **Cons**: The outbox (PA-257) doesn't exist, and for a while a person outside the space would still hold project roles.
-- **Why not**: ADR-0011 chose an in-process hook in the same transaction.
+### Alternative 5: An in-process hook in one transaction across modules (ADR-0011)
+- **Pros**: The departure and its effect on projects commit together; nothing waits for the outbox.
+- **Cons**: Every module DbContext must share one connection and transaction, coupling the modules' persistence.
+- **Why not**: Modules stay independent. The delay is harmless because a departed person can no longer reach the space.
 
 ## Consequences
 
 ### Positive
 - Project permissions are enforced per mutation, offline edits included.
 - Clients drop data they lost access to, and receive data they gained access to, without a full resync.
-- A departure and its effect on projects commit or fail together.
+- Spaces and Work stay independent: no shared connection or transaction.
 
 ### Negative
-- Every module's DbContext registration changes to share one connection.
+- PA-116 waits for the outbox (PA-257).
+- For a short while after a departure, the person still holds project rows that other members pull.
 - Pull runs a visibility subquery per table.
 - Hidden rows reveal their IDs, though no data, through removals and tombstones.
 
 ### Risks
 - **Touching every child row doesn't scale to tasks.** It is fine for project members. Tasks (PA-118) will need a pull scoped to one project when access is gained.
 - **The same preference created on two offline devices.** The second is rejected, and that toggle is lost.
-- **Adding someone who is leaving the space at the same moment.** This can leave a membership for a non-member, because the Spaces concurrency token doesn't cover Work.
+- **An event that is never handled.** The person's project rows would stay. PA-257 guarantees delivery, and consumers tolerate duplicates.
 - **Visibility expressions must test `IsDeleted` themselves.** Pull ignores the `NotDeleted` filter for the whole query, subqueries included.
