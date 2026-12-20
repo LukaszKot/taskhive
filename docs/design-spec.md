@@ -1,6 +1,6 @@
 # TaskHive — Product & Design Specification
 
-**Date**: 2026-11-23 (exported 2026-12-18)
+**Date**: 2026-11-23 (exported 2026-12-20)
 **Status**: draft (living spec)
 **Owner**: Łukasz Kot (with Claude Code)
 **Jira**: PA-86 (epic), label `taskhive`
@@ -131,10 +131,10 @@ Habits sit next to tasks. A habit is created the same way as a task: inside a pr
 
 ### Projects
 
-- **Fields:** name, purpose, colour, access, time attributes.
+- **Fields:** name, purpose, colour (from the space palette, blue by default), access, time attributes.
 - **Sections:** add, reorder, collapse, clone, convert to a project, archive and restore. Each section has its own add-by-email address.
-- **Following and favourites:** following sends the project's new comments to Activity. Favourites sit above the projects list and are followed automatically.
-- **Ending:** an ended project shows crossed out and can be restored. Deleting requires ending it first and typing its name.
+- **Following and favourites:** following sends the project's new comments to Activity. Favourites sit above the projects list and are followed automatically. Unfollowing a favourite keeps it a favourite.
+- **Ending:** an ended project shows crossed out and can be restored. Until then nobody can join it or change its settings. Deleting requires ending it first and typing its name.
 - **Clone and move:** a project can be cloned or moved to another space. Moving removes access for people outside the destination space.
 - **Stats:** active and completed counts, time progress, and "Pace" by day, week and month.
 - **Export:** CSV export and printing to PDF.
@@ -196,17 +196,18 @@ Collaboration runs at three levels: space, project and task. Delegation is a tas
 
 ### Project access
 
-- **Open** (full circle icon): every space member. This is the default.
-- **Limited** (donut icon): selected people only.
-- **Private** (donut with padlock): the creator only.
+- **Open** (full circle icon): every space member sees the project and can join it as a member; until they join, they can only view it. This is the default.
+- **Limited** (donut icon): people a manager adds, as manager, member or guest. Until sharing with another space exists, they must be members of the space.
+- **Private** (donut with padlock): the creator only. Nobody can be added, and a project can't become private while it has other people in it.
 - **Shared with another space:** the project becomes limited access. Each project can be shared with one other space. Invitees can be people without a TaskHive account.
+- **No override:** the space owner and admins have no rights in a project they aren't part of. Only project roles count.
 
 ### Delegation and membership
 
 - **Assignee:** one per task: the owner, a collaborator or an agent. A new task with no assignee belongs to the person who created it. Assigning puts the task in the assignee's Incoming. It also makes them a follower.
 - **Task Me:** creates a task straight in a colleague's Single tasks.
 - **Invitations:** by email or by a link code that the owner confirms. Only owners and admins can invite, and each invitation is for one space. Invitations expire after 14 days.
-- **Removing a member:** their active tasks are reassigned to the space owner. Their comments stay, marked with a grey dot. Their projects are kept.
+- **Removing a member:** their active tasks are reassigned to the space owner. Their comments stay, marked with a grey dot. Their projects are kept. They lose their project roles, favourites and follows, and where they were a project's last manager, the space owner becomes its manager. The same applies when a member leaves.
 - **Vacation mode:** a start and end date per space. It pauses that person's notifications and reminders, and is the same break as habit Off Mode, so their habits are marked Skipped and their streaks kept. Colleagues see the dates when they assign or mention the person.
 
 ### Notifications and Activity
@@ -340,6 +341,7 @@ Newest first. Each row is one change you asked for, with the sections it touched
 
 | Date | Decision | Sections affected |
 | --- | --- | --- |
+| 2026-12-20 | Project access detailed. Open projects are visible to every space member, who joins to work in them. Limited projects hold people a manager adds; private ones only the creator. Space owners and admins have no override. Ended projects can't be joined or edited until restored. Project colours use the space palette. Unfollowing a favourite keeps it. A member who leaves or is removed loses project roles, favourites and follows, and the space owner becomes manager where they were the last one. | Core features (Projects), Collaboration |
 | 2026-12-18 | The owner can hand ownership to another member and becomes an admin. An owner who leaves may name the next owner; otherwise the longest-standing admin, else the longest-standing member, becomes owner. | Collaboration |
 | 2026-12-15 | A space's avatar is an emoji and a colour. Members can leave a space, and it is deleted when its last member leaves. Only the owner deletes a space, after typing its name. A user who leaves, deletes or is removed from their last space gets a new empty space. | Domain model |
 | 2026-12-09 | Sign-up is by invitation only. Open self-service sign-up in the identity tenant is off; only people with a pending TaskHive invitation can create an account. | Integrations, sync and non-functional requirements |

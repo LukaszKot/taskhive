@@ -1,0 +1,209 @@
+# ADR-0012: Projects: access and roles enforced by per-table sync rules, removals on pull, member departure
+
+**Date**: 2026-12-20
+**Status**: proposed
+**Deciders**: Łukasz Kot (with Claude Code)
+**Jira**: PA-116
+
+## Context
+
+PA-116 adds projects, the first real synced entity. The spec (Projects; Roles and permissions; Project access) asks for:
+
+- **Fields:** name, purpose and colour. The creator becomes Manager.
+- **Access:** open (every space member), limited (selected people) or private (the creator only).
+- **Project roles:**
+  - Manager: settings, access, people, end and delete. The last Manager hands over before leaving.
+  - Member: tasks and comments.
+  - Guest: view and comment only.
+- **Favourites and following.** A favourite is followed automatically.
+- **Ending and deleting.** An ended project can be restored. Deleting needs the project ended first.
+- **Space members leaving.** When someone leaves or is removed from the space, their projects are kept.
+
+The sync engine from PA-109 (ADR-0009) can't enforce any of this yet:
+
+- It scopes rows by space only.
+- It doesn't know who the caller is.
+- It checks no permission per mutation, although ADR-0003 says every mutation's permissions are checked on their own.
+- It returns no removals, the rows a caller can no longer see, which ADR-0003 requires.
+- It has no server clock.
+
+ADR-0011 left an in-process hook for a departing member, to be added with its first implementation. ADR-0007 and ADR-0008 note that module saves aren't atomic, and that a command spanning modules will need a shared transaction. The departure hook is the first such command.
+
+## Decision
+
+### A Work module
+
+Projects live in a new **Work** module (ADR-0001), with schema `work`. Three entities are synced, each with a random UUIDv7 ID chosen by the client:
+
+| Table (wire name) | Synced fields | Notes |
+| --- | --- | --- |
+| `Projects` (`projects`) | `name`, `purpose`, `colour`, `access`, `state` | `Revision` is server-only (see Touches) |
+| `ProjectMembers` (`projectMembers`) | `projectId`, `userProfileId`, `role` | Unique `(ProjectId, UserProfileId)` among live rows |
+| `ProjectPreferences` (`projectPreferences`) | `projectId`, `userProfileId`, `favourite`, `following` | One per person and project, seen only by its owner |
+
+Field values:
+
+- **Text fields:** `name` is 1 to 100 characters. `purpose` is optional, up to 2000 characters.
+- **Fixed values:**
+  - `colour`: one of the space palette, default `Blue`. `SpaceColour` moves to SharedKernel as `Colour`.
+  - `access`: `Open`, `Limited` or `Private`, default `Open`.
+  - `state`: `Active` or `Ended`.
+  - `role`: `Manager`, `Member` or `Guest`.
+- **Matching:** values are matched exactly, as space roles are.
+- **IDs that never change:** `projectId` and `userProfileId` are set when a row is created and can't change.
+- **Rejoining:** after leaving, a person rejoins with a new row. Delete always wins (ADR-0003), so a membership can never be revived.
+
+### Every project write goes through sync push
+
+There are no REST endpoints for projects. Creating a project, editing it, adding people, changing roles, joining, leaving, favourites, ending, restoring and deleting are all mutations pushed to the sync endpoint. This keeps every change editable offline. Typing a project's name to confirm deletion is a client-side step.
+
+### Who the caller is
+
+- `UserProfileId` moves from the Spaces domain to SharedKernel, as `SpaceId` did. Other modules can then name a person without referencing Spaces.
+- `SpaceContext` holds the caller's `MemberId` (their user profile ID) beside the space. `SpaceMembershipFilter` enters both.
+- Spaces returned by `GET /me` and `GET /spaces/{spaceId}` carry `memberId`, so a client knows the ID it pushes for itself.
+
+### Per-table sync rules
+
+A sync table can be registered with rules:
+
+```csharp
+public interface ISyncRules<TEntity> where TEntity : class, ISynced
+{
+    Expression<Func<TEntity, bool>> VisibleTo(SyncCaller caller);
+    Task<string?> CheckAsync(SyncWrite<TEntity> write, CancellationToken cancellationToken);
+    Task AppliedAsync(SyncApplied<TEntity> applied, CancellationToken cancellationToken);
+}
+```
+
+- **`CheckAsync`** runs before a mutation is applied.
+  - It returns null when the mutation is allowed, or else a reason. The reason goes back to the client as a rejection, and the client drops the mutation from its outbox.
+  - Rules judge only the fields a mutation actually changes. So a write that changes nothing, such as a replay, is always allowed and push stays idempotent.
+  - A mutation on a tombstone is accepted without calling the rules, as before.
+- **`AppliedAsync`** runs after the merge with the fields that were applied. It makes the server-side changes described below, in the same save.
+- **`VisibleTo`** decides which rows a caller pulls.
+- **Default:** tables registered without rules use `SpaceWideRules`, where everyone in the space sees and writes everything. The engine's test tables keep working unchanged.
+
+### Project permissions
+
+The rules live in a `ProjectTeam` in the Work domain: a project and its live members. Each method returns a `Result`.
+
+| Action | Manager | Member | Guest | Space member not in the project |
+| --- | --- | --- | --- | --- |
+| See the project, its members and its settings | yes | yes | yes | only if `Open` |
+| Create a project (and become its Manager) | | | | yes |
+| Edit name, purpose and colour | yes | rejected | rejected | rejected |
+| Change access | yes | rejected | rejected | rejected |
+| Join, as Member, by adding yourself | n/a | n/a | n/a | only if `Open` and `Active` |
+| Add someone, in any role | yes | rejected | rejected | rejected |
+| Change someone's role | yes | rejected | rejected | rejected |
+| Remove someone | yes | rejected | rejected | rejected |
+| Leave | yes, unless the last Manager | yes | yes | n/a |
+| End or restore | yes | rejected | rejected | rejected |
+| Delete | yes, once ended | rejected | rejected | rejected |
+
+Further rules:
+
+- **Space owner and admins:** they have **no override**. Only project roles count, so a private project is invisible even to the space owner.
+- **Adding people:** only space members can be added. Work asks Spaces through a new `IsSpaceMemberQuery` in Spaces.Contracts. Until sharing with another space exists, a Guest is a space member too.
+- **Private projects:**
+  - Nobody can be added to one.
+  - Switching a project to `Private` is rejected while it has other members. Members are never removed automatically.
+- **Last Manager:** can't leave, and can't be demoted.
+- **Ended projects:** they reject joins, additions and edits to name, purpose, colour and access. Only restoring and deleting are allowed.
+- **Hidden projects:** a mutation on a project the caller can't see is rejected with "The project was not found.", so the reason doesn't reveal that it exists.
+
+### Server-side changes and the server clock
+
+- **Server clock:** `Hlc.Server(now, after)` gives a stamp with the server's time and node ID `server`. When `after` is at or ahead of now, it moves the counter on instead, so a server write still beats a client stamp up to five minutes ahead (the clamp in ADR-0009).
+- **Creating a project:** adds a `Manager` row for the creator, with server stamps. This happens only when the row is created, so a replayed create adds nothing.
+- **Favouriting:** setting `favourite` to true also sets `following` to true, with the favourite's own stamp, if that stamp is newer than following's. A follow can then be undone on its own, and the favourite stays.
+- **Deleting a project:** tombstones its member and preference rows.
+
+### Removals and touches
+
+Pull applies each table's `VisibleTo` in SQL:
+
+- Live rows the caller can see come whole.
+- Live rows the caller can't see come as IDs under a new **`removals`** key, grouped by table. The client drops them, together with anything under a removed project.
+- Tombstones go to everyone, as IDs, as before.
+
+A row reaches a caller only when its `ChangeSeq` moves past the caller's cursor. So any change to who can see a project **touches** the project row and all its live member rows: it increments their server-only `Revision`, which gives them a new `ChangeSeq`. The changes that do this are:
+
+- an access change;
+- a membership being added or removed;
+- the departure hook.
+
+A caller who loses access then pulls removals. A caller who gains access pulls rows they had skipped earlier.
+
+The touches are tracked changes in the same save, not `ExecuteUpdate`. A separate update could commit before the change it marks and be skipped for good.
+
+Because every membership write touches the project row, its `rowversion` also serialises the last-Manager rule. Two Managers demoting themselves at once can't both commit. The loser gets 409, retries, and is rejected.
+
+### One transaction for a command
+
+`UnitOfWorkBehavior` now saves every module's DbContext in **one transaction**:
+
+- All module DbContexts share one scoped `SqlConnection`.
+- The behaviour opens the transaction inside the execution strategy, saves each context without accepting its changes, commits, and then accepts them.
+- This replaces ADR-0007's "no transaction across the modules' DbContexts" and settles ADR-0008's note.
+
+### Member departure
+
+`ISpaceMemberDeparture` in SharedKernel is the hook ADR-0011 planned:
+
+```csharp
+Task DepartedAsync(SpaceId spaceId, UserProfileId memberId, UserProfileId ownerId, CancellationToken cancellationToken)
+```
+
+- **When it runs:** `RemoveMemberHandler` and `LeaveSpaceHandler` call it after the Spaces change. Thanks to the shared transaction, both commit together. When the last member leaves, the space is deleted through `ISpaceDataEraser` instead.
+- **Work's implementation:**
+  - It tombstones the person's project memberships and preferences. Their projects are kept.
+  - Where they were the last Manager, the space owner becomes Manager. This includes their private projects, which stay private to the new Manager. When the owner is the one leaving, this is the owner they handed over to.
+  - Everything is server-stamped and touched.
+- Work also registers the first **`ISpaceDataEraser`**. It hard-deletes preferences, members and projects with `IgnoreQueryFilters`, ignoring both the `Space` and `NotDeleted` filters.
+
+## Alternatives Considered
+
+### Alternative 1: REST commands for project writes, sync only pulls
+- **Pros**: Permissions sit in ordinary handlers; the engine needs no rules hook.
+- **Cons**: Projects can't be created or edited offline, and two write paths reach the same rows.
+- **Why not**: TaskHive is offline-first (ADR-0003).
+
+### Alternative 2: Track what each client has seen, to compute removals
+- **Pros**: Exact removals, no touched rows.
+- **Cons**: Server state per device, which ADR-0003 avoided on purpose.
+- **Why not**: Touches give the same result with the existing cursor.
+
+### Alternative 3: Membership IDs derived from project and person
+- **Pros**: Two offline devices adding the same person make one row.
+- **Cons**: Delete always wins, so someone who left could never rejoin.
+- **Why not**: A duplicate add is rare and is simply rejected.
+
+### Alternative 4: Space owner and admins act as Manager of every project
+- **Pros**: Nobody gets locked out of a project.
+- **Cons**: Contradicts "Private: the creator only".
+- **Why not**: The departure hook already hands manager-less projects to the space owner.
+
+### Alternative 5: An outbox event for departures
+- **Pros**: The modules stay decoupled.
+- **Cons**: The outbox (PA-257) doesn't exist, and for a while a person outside the space would still hold project roles.
+- **Why not**: ADR-0011 chose an in-process hook in the same transaction.
+
+## Consequences
+
+### Positive
+- Project permissions are enforced per mutation, offline edits included.
+- Clients drop data they lost access to, and receive data they gained access to, without a full resync.
+- A departure and its effect on projects commit or fail together.
+
+### Negative
+- Every module's DbContext registration changes to share one connection.
+- Pull runs a visibility subquery per table.
+- Hidden rows reveal their IDs, though no data, through removals and tombstones.
+
+### Risks
+- **Touching every child row doesn't scale to tasks.** It is fine for project members. Tasks (PA-118) will need a pull scoped to one project when access is gained.
+- **The same preference created on two offline devices.** The second is rejected, and that toggle is lost.
+- **Adding someone who is leaving the space at the same moment.** This can leave a membership for a non-member, because the Spaces concurrency token doesn't cover Work.
+- **Visibility expressions must test `IsDeleted` themselves.** Pull ignores the `NotDeleted` filter for the whole query, subqueries included.
