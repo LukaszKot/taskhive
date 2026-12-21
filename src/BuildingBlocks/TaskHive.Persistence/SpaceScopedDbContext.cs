@@ -4,6 +4,7 @@ using System.Reflection;
 using Microsoft.EntityFrameworkCore;
 
 using TaskHive.SharedKernel;
+using TaskHive.SharedKernel.Messaging;
 using TaskHive.SharedKernel.Sync;
 using TaskHive.SharedKernel.ValueObjects;
 
@@ -72,6 +73,11 @@ public abstract class SpaceScopedDbContext(DbContextOptions options, SpaceContex
                 NotDeletedFilter,
                 Expression.Lambda(Expression.Not(Expression.Property(entity, nameof(ISynced.IsDeleted))), entity));
         }
+
+        var outbox = modelBuilder.Entity<OutboxMessage>();
+        outbox.ToTable("OutboxMessages");
+        outbox.Property(message => message.Type).HasMaxLength(200);
+        outbox.HasIndex(message => message.PublishAt).HasFilter("[SentAt] IS NULL");
     }
 
     private void ScopeChangesToCurrentSpace()

@@ -109,6 +109,11 @@ resource "azurerm_container_app" "api" {
         name  = "ServiceBus__QueueName"
         value = azurerm_servicebus_queue.background_work.name
       }
+
+      env {
+        name  = "AZURE_CLIENT_ID"
+        value = azurerm_user_assigned_identity.api.client_id
+      }
     }
   }
 

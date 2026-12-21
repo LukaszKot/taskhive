@@ -10,6 +10,19 @@ public enum DispatchResult
 
 public sealed class IntegrationEventDispatcher(IServiceScopeFactory scopes, IEnumerable<IIntegrationEventRegistration> registrations)
 {
-    public Task<DispatchResult> DispatchAsync(string type, BinaryData body, CancellationToken cancellationToken) =>
-        throw new NotImplementedException($"{scopes}{registrations}");
+    private readonly Dictionary<string, IIntegrationEventRegistration> _registrations =
+        registrations.ToDictionary(registration => registration.Type);
+
+    public async Task<DispatchResult> DispatchAsync(string type, BinaryData body, CancellationToken cancellationToken)
+    {
+        if (!_registrations.TryGetValue(type, out var registration))
+        {
+            return DispatchResult.UnknownType;
+        }
+
+        await using var scope = scopes.CreateAsyncScope();
+        await registration.DispatchAsync(scope.ServiceProvider, body, cancellationToken);
+
+        return DispatchResult.Handled;
+    }
 }

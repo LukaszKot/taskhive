@@ -100,7 +100,7 @@ The app's `ConnectionStrings__TaskHive` points at TaskHive's database on platfor
 
 It validates access tokens from the External ID tenant (ADR-0006). `Authentication__Authority` and `Authentication__Audience` (`taskhive-api`'s client ID) are set from `identity.tf`, and `Cors__AllowedOrigins__0` allows the Static Web App's production origin.
 
-`ServiceBus__FullyQualifiedNamespace` and `ServiceBus__QueueName` point the API at the background-work queue.
+`ServiceBus__FullyQualifiedNamespace` and `ServiceBus__QueueName` point the API at the background-work queue. `AZURE_CLIENT_ID` is `id-taskhive-api`'s client ID, which the API's Service Bus client authenticates with (ADR-0013).
 
 ## Service Bus
 

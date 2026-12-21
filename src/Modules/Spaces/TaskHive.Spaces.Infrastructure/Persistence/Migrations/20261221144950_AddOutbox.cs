@@ -1,0 +1,45 @@
+using System;
+using Microsoft.EntityFrameworkCore.Migrations;
+
+#nullable disable
+
+namespace TaskHive.Spaces.Infrastructure.Persistence.Migrations;
+
+/// <inheritdoc />
+public partial class _20261221144950_AddOutbox : Migration
+{
+    /// <inheritdoc />
+    protected override void Up(MigrationBuilder migrationBuilder)
+    {
+        migrationBuilder.CreateTable(
+            name: "OutboxMessages",
+            schema: "spaces",
+            columns: table => new
+            {
+                Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
+                Type = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: false),
+                Payload = table.Column<string>(type: "nvarchar(max)", nullable: false),
+                PublishAt = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: false),
+                SentAt = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: true)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("PK_OutboxMessages", x => x.Id);
+            });
+
+        migrationBuilder.CreateIndex(
+            name: "IX_OutboxMessages_PublishAt",
+            schema: "spaces",
+            table: "OutboxMessages",
+            column: "PublishAt",
+            filter: "[SentAt] IS NULL");
+    }
+
+    /// <inheritdoc />
+    protected override void Down(MigrationBuilder migrationBuilder)
+    {
+        migrationBuilder.DropTable(
+            name: "OutboxMessages",
+            schema: "spaces");
+    }
+}
