@@ -23,7 +23,7 @@ public sealed class ServiceBusConsumer(
     public async Task ProcessAsync(ProcessMessageEventArgs args)
     {
         var message = args.Message;
-        var result = await dispatcher.DispatchAsync(message.Subject ?? "", message.Body, args.CancellationToken);
+        var result = await dispatcher.DispatchAsync(message.Subject ?? "", message.MessageId, message.Body, args.CancellationToken);
 
         if (result == DispatchResult.UnknownType)
         {

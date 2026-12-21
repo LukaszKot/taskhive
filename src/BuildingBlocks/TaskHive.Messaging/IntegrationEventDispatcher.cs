@@ -1,5 +1,3 @@
-using Microsoft.Extensions.DependencyInjection;
-
 namespace TaskHive.Messaging;
 
 public enum DispatchResult
@@ -8,20 +6,22 @@ public enum DispatchResult
     UnknownType,
 }
 
-public sealed class IntegrationEventDispatcher(IServiceScopeFactory scopes, IEnumerable<IIntegrationEventRegistration> registrations)
+public sealed class IntegrationEventDispatcher(IServiceProvider services, IEnumerable<IIntegrationEventHandlerRegistration> registrations)
 {
-    private readonly Dictionary<string, IIntegrationEventRegistration> _registrations =
-        registrations.ToDictionary(registration => registration.Type);
+    private readonly ILookup<string, IIntegrationEventHandlerRegistration> _registrations =
+        registrations.ToLookup(registration => registration.Type);
 
-    public async Task<DispatchResult> DispatchAsync(string type, BinaryData body, CancellationToken cancellationToken)
+    public async Task<DispatchResult> DispatchAsync(string type, string messageId, BinaryData body, CancellationToken cancellationToken)
     {
-        if (!_registrations.TryGetValue(type, out var registration))
+        if (!_registrations.Contains(type))
         {
             return DispatchResult.UnknownType;
         }
 
-        await using var scope = scopes.CreateAsyncScope();
-        await registration.DispatchAsync(scope.ServiceProvider, body, cancellationToken);
+        foreach (var registration in _registrations[type])
+        {
+            await registration.DispatchAsync(services, messageId, body, cancellationToken);
+        }
 
         return DispatchResult.Handled;
     }

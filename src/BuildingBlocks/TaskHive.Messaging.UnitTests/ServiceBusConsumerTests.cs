@@ -3,6 +3,7 @@ using Azure.Messaging.ServiceBus;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
+using TaskHive.Persistence;
 using TaskHive.SharedKernel.Messaging;
 
 namespace TaskHive.Messaging.UnitTests;
@@ -43,15 +44,16 @@ public class ServiceBusConsumerTests
     }
 
     private static ServiceBusReceivedMessage Received(string subject, string body) =>
-        ServiceBusModelFactory.ServiceBusReceivedMessage(body: BinaryData.FromString(body), subject: subject);
+        ServiceBusModelFactory.ServiceBusReceivedMessage(body: BinaryData.FromString(body), messageId: Guid.NewGuid().ToString(), subject: subject);
 
     private static ServiceBusConsumer ConsumerWith<THandler>()
         where THandler : class, IIntegrationEventHandler<TestEvent>
     {
-        var provider = new ServiceCollection().AddIntegrationEventHandler<TestEvent, THandler>().BuildServiceProvider();
-        var dispatcher = new IntegrationEventDispatcher(
-            provider.GetRequiredService<IServiceScopeFactory>(),
-            provider.GetServices<IIntegrationEventRegistration>());
+        var provider = new ServiceCollection()
+            .AddSingleton<IInbox<TestDbContext>, FakeInbox>()
+            .AddIntegrationEventHandler<TestEvent, THandler, TestDbContext>()
+            .BuildServiceProvider();
+        var dispatcher = new IntegrationEventDispatcher(provider, provider.GetServices<IIntegrationEventHandlerRegistration>());
 
         return new ServiceBusConsumer(new IdleProcessor(), dispatcher, NullLogger<ServiceBusConsumer>.Instance);
     }
