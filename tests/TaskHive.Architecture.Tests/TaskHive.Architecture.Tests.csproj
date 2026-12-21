@@ -11,6 +11,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../../src/BuildingBlocks/TaskHive.Messaging/TaskHive.Messaging.csproj" />
     <ProjectReference Include="../../src/BuildingBlocks/TaskHive.SharedKernel/TaskHive.SharedKernel.csproj" />
     <ProjectReference Include="../../src/BuildingBlocks/TaskHive.Sync/TaskHive.Sync.csproj" />
     <ProjectReference Include="../../src/Modules/Habits/TaskHive.Habits.Infrastructure/TaskHive.Habits.Infrastructure.csproj" />
