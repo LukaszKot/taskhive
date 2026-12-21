@@ -27,7 +27,11 @@ public sealed class OutboxMessage
 
     public static OutboxMessage Create<TEvent>(TEvent integrationEvent, DateTimeOffset publishAt)
         where TEvent : IIntegrationEvent =>
-        new(Guid.CreateVersion7(), TypeOf<TEvent>(), JsonSerializer.Serialize(integrationEvent), publishAt);
+        new(
+            Guid.CreateVersion7(),
+            integrationEvent.GetType().Name,
+            JsonSerializer.Serialize(integrationEvent, integrationEvent.GetType()),
+            publishAt);
 
     public void MarkSent(DateTimeOffset at) => SentAt = at;
 }

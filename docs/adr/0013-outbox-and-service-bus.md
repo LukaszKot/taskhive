@@ -44,7 +44,7 @@ Event records implement `IIntegrationEvent` and live in the producing module's C
 
 Service Bus holds a scheduled message until it's due. When the message becomes active, the queue length rises and the KEDA rule starts the API, so due work wakes the API on time even from zero replicas. Basic supports scheduled messages, and because the time-to-live starts at the enqueue time, work can be scheduled more than 14 days ahead.
 
-A crash between the send and setting `SentAt` sends the message again on the next sweep. Sent rows are kept; purging them is a follow-up.
+A crash between the send and setting `SentAt` sends the message again on the next sweep. A message that fails to send, or a module outbox that can't be read, is logged and retried on the next sweep without holding back the other messages or modules. Sent rows are kept; purging them is a follow-up.
 
 ### Consuming: one processor, dispatch through the module's Contracts
 
@@ -59,6 +59,7 @@ Handlers live in the consuming module's Application. They usually send a Mediato
 ### Delivery guarantees
 
 - **At least once.** A message can arrive twice: after a crash between send and mark, after a lock expires, or after a redelivery. Every handler must be idempotent, which it usually is by checking the current state.
+- **No claiming of rows.** The publisher assumes it runs once. Two publishers running together both send every unsent row. That happens briefly while a deploy overlaps the old and new revision, and on every sweep once PA-105 allows more than one replica. Idempotent handlers make this safe, but if duplicates get noisy, rows have to be claimed (for example with `UPDLOCK, READPAST`) first.
 - **No ordering.** Messages may arrive in any order.
 - **No cancellation.** When the work behind a scheduled message changes or disappears, the message still arrives. The handler re-reads the current state and does nothing if the work no longer applies.
 
@@ -117,4 +118,5 @@ Handlers live in the consuming module's Application. They usually send a Mediato
 
 - A handler that keeps failing fills the dead-letter queue unnoticed. Alerting on dead-lettered messages isn't part of this ticket.
 - Renaming an event record strands its messages already in flight, which are then dead-lettered.
+- A message that can never be sent, such as a payload over Basic's 256 KB limit, is retried and logged on every sweep and never reaches Service Bus. Events should carry IDs, not content.
 - Basic's support for scheduled messages is confirmed against the real namespace after deployment.

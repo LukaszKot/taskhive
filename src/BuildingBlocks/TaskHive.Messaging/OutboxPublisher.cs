@@ -25,10 +25,20 @@ public sealed class OutboxPublisher(
 
         foreach (var store in scope.ServiceProvider.GetServices<IOutboxStore>())
         {
-            foreach (var message in await store.GetUnsentAsync(BatchSize, cancellationToken))
+            IReadOnlyList<OutboxMessage> messages;
+            try
             {
-                await sender.SendMessageAsync(ToServiceBusMessage(message), cancellationToken);
-                await store.MarkSentAsync(message, timeProvider.GetUtcNow(), cancellationToken);
+                messages = await store.GetUnsentAsync(BatchSize, cancellationToken);
+            }
+            catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+            {
+                logger.LogError(exception, "Reading the outbox of {Store} failed, retrying in {Interval}.", store.GetType(), Interval);
+                continue;
+            }
+
+            foreach (var message in messages)
+            {
+                await PublishAsync(store, message, cancellationToken);
             }
         }
     }
@@ -37,16 +47,21 @@ public sealed class OutboxPublisher(
     {
         while (!stoppingToken.IsCancellationRequested)
         {
-            try
-            {
-                await SweepAsync(stoppingToken);
-            }
-            catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
-            {
-                logger.LogError(exception, "Publishing the outbox failed, retrying in {Interval}.", Interval);
-            }
-
+            await SweepAsync(stoppingToken);
             await Task.Delay(Interval, timeProvider, stoppingToken);
+        }
+    }
+
+    private async Task PublishAsync(IOutboxStore store, OutboxMessage message, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await sender.SendMessageAsync(ToServiceBusMessage(message), cancellationToken);
+            await store.MarkSentAsync(message, timeProvider.GetUtcNow(), cancellationToken);
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            logger.LogError(exception, "Publishing outbox message {MessageId} ({Type}) failed, retrying in {Interval}.", message.Id, message.Type, Interval);
         }
     }
 
