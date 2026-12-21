@@ -48,11 +48,35 @@ public class OutboxPublisherTests
     public async Task A_failed_send_leaves_the_message_unsent()
     {
         var message = OutboxMessage.Create(new TestEvent(Guid.NewGuid()), Now);
-        _sender.Fail = true;
+        _sender.FailingIds.Add(message.Id.ToString());
 
-        await Assert.ThrowsAsync<ServiceBusException>(() => PublisherFor(new FakeOutboxStore(message)).SweepAsync(TestContext.Current.CancellationToken));
+        await PublisherFor(new FakeOutboxStore(message)).SweepAsync(TestContext.Current.CancellationToken);
 
         Assert.Null(message.SentAt);
+    }
+
+    [Fact]
+    public async Task A_message_that_fails_to_send_does_not_hold_back_the_next_one()
+    {
+        var failing = OutboxMessage.Create(new TestEvent(Guid.NewGuid()), Now.AddMinutes(-2));
+        var next = OutboxMessage.Create(new TestEvent(Guid.NewGuid()), Now.AddMinutes(-1));
+        _sender.FailingIds.Add(failing.Id.ToString());
+
+        await PublisherFor(new FakeOutboxStore(failing, next)).SweepAsync(TestContext.Current.CancellationToken);
+
+        Assert.Null(failing.SentAt);
+        Assert.Equal(Now, next.SentAt);
+    }
+
+    [Fact]
+    public async Task A_module_outbox_that_fails_does_not_hold_back_the_others()
+    {
+        var message = OutboxMessage.Create(new TestEvent(Guid.NewGuid()), Now);
+
+        await PublisherFor(new FakeOutboxStore { FailReading = true }, new FakeOutboxStore(message))
+            .SweepAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(Now, message.SentAt);
     }
 
     [Fact]
@@ -62,7 +86,7 @@ public class OutboxPublisherTests
         var store = new FakeOutboxStore(message) { FailMarking = true };
         var publisher = PublisherFor(store);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => publisher.SweepAsync(TestContext.Current.CancellationToken));
+        await publisher.SweepAsync(TestContext.Current.CancellationToken);
         store.FailMarking = false;
         await publisher.SweepAsync(TestContext.Current.CancellationToken);
 
@@ -114,9 +138,13 @@ public class OutboxPublisherTests
     {
         public bool FailMarking { get; set; }
 
+        public bool FailReading { get; init; }
+
         public Task<IReadOnlyList<OutboxMessage>> GetUnsentAsync(int count, CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<OutboxMessage>>(
-                messages.Where(message => message.SentAt is null).OrderBy(message => message.PublishAt).Take(count).ToList());
+            FailReading
+                ? throw new InvalidOperationException("The database is unavailable.")
+                : Task.FromResult<IReadOnlyList<OutboxMessage>>(
+                    messages.Where(message => message.SentAt is null).OrderBy(message => message.PublishAt).Take(count).ToList());
 
         public Task MarkSentAsync(OutboxMessage message, DateTimeOffset at, CancellationToken cancellationToken)
         {
@@ -135,11 +163,11 @@ public class OutboxPublisherTests
     {
         public List<ServiceBusMessage> Sent { get; } = [];
 
-        public bool Fail { get; set; }
+        public HashSet<string> FailingIds { get; } = [];
 
         public override Task SendMessageAsync(ServiceBusMessage message, CancellationToken cancellationToken = default)
         {
-            if (Fail)
+            if (FailingIds.Contains(message.MessageId))
             {
                 throw new ServiceBusException("Service Bus is unavailable.", ServiceBusFailureReason.ServiceCommunicationProblem);
             }

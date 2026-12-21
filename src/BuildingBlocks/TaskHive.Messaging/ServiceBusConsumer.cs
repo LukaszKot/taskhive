@@ -20,7 +20,7 @@ public sealed class ServiceBusConsumer(
 
     public Task StopAsync(CancellationToken cancellationToken) => processor.StopProcessingAsync(cancellationToken);
 
-    private async Task ProcessAsync(ProcessMessageEventArgs args)
+    public async Task ProcessAsync(ProcessMessageEventArgs args)
     {
         var message = args.Message;
         var result = await dispatcher.DispatchAsync(message.Subject ?? "", message.Body, args.CancellationToken);
