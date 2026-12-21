@@ -78,6 +78,12 @@ public abstract class SpaceScopedDbContext(DbContextOptions options, SpaceContex
         outbox.ToTable("OutboxMessages");
         outbox.Property(message => message.Type).HasMaxLength(200);
         outbox.HasIndex(message => message.PublishAt).HasFilter("[SentAt] IS NULL");
+
+        var inbox = modelBuilder.Entity<InboxMessage>();
+        inbox.ToTable("InboxMessages");
+        inbox.HasKey(message => new { message.MessageId, message.Handler });
+        inbox.Property(message => message.MessageId).HasMaxLength(128);
+        inbox.Property(message => message.Handler).HasMaxLength(200);
     }
 
     private void ScopeChangesToCurrentSpace()

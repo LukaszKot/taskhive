@@ -50,16 +50,40 @@ A crash between the send and setting `SentAt` sends the message again on the nex
 
 A `ServiceBusProcessor` in the API receives with peek-lock, one message at a time, and settles messages itself:
 
-- It looks up the message's `Subject` in a registry of events. A module registers each event it consumes with `AddIntegrationEventHandler<TEvent, THandler>()`, so types are never resolved by name through reflection.
-- It deserializes the body and calls every `IIntegrationEventHandler<TEvent>` in a new DI scope.
+- It looks up the message's `Subject` in a registry of handlers. A module registers each handler with `AddIntegrationEventHandler<TEvent, THandler, TContext>()`, naming the DbContext the handler writes to. Types are never resolved by name through reflection.
+- It deserializes the body and runs every handler for the event through the inbox of that handler's module (below).
 - Success completes the message. An exception abandons it, Service Bus redelivers it, and after the queue's maximum delivery count it moves to the dead-letter queue. An unknown `Subject` is dead-lettered at once.
 
 Handlers live in the consuming module's Application. They usually send a Mediator command, so `UnitOfWorkBehavior` saves. They enter their own `SpaceContext`.
 
+### Inbox: each handler runs once per message
+
+`SpaceScopedDbContext` also maps `InboxMessage` into every module context, so each module has a `<schema>.InboxMessages` table keyed on `(MessageId, Handler)`. `MessageId` is the outbox row's ID, so every copy of a message carries the same one, whether a redelivery or a second send by the publisher. `Handler` is the handler's type name.
+
+For each handler, `Inbox<TContext>` does this:
+
+1. It opens a new DI scope and a transaction on the handler's module context.
+2. If the inbox already has the row, it skips the handler.
+3. It runs the handler in that scope. The handler's commands save through the same context instance, so they save inside the transaction.
+4. It adds the inbox row, saves and commits.
+
+The handler's changes and its inbox row therefore commit together or not at all. Two copies handled at the same time both get past step 2, but the second insert of the same key waits for the first commit and then fails on the primary key. That rolls back the second copy's changes, and its redelivery is then skipped.
+
+Each handler has its own scope, transaction and inbox row. When one handler of an event succeeds and another fails, the redelivery runs only the one that failed.
+
+The whole sequence runs inside the context's execution strategy, which `EnableRetryOnFailure` requires around a transaction. A transient failure reruns it from step 1 in a fresh scope.
+
+Rules this puts on handlers:
+
+- A handler writes only to its own module's context. A write to another context would save outside the transaction.
+- A handler doesn't use `ExecuteUpdate` or `ExecuteDelete` outside the context's transaction. Inside it they're fine, since they run on the same connection.
+- Side effects outside the database, such as sending a notification, aren't covered. A rerun after a failure, or after a transient retry, repeats them, so they need their own dedupe (PA-149's `NotificationLog`).
+- Renaming a handler class starts its deduplication afresh, so it may handle a message in flight once more.
+
 ### Delivery guarantees
 
-- **At least once.** A message can arrive twice: after a crash between send and mark, after a lock expires, or after a redelivery. Every handler must be idempotent, which it usually is by checking the current state.
-- **No claiming of rows.** The publisher assumes it runs once. Two publishers running together both send every unsent row. That happens briefly while a deploy overlaps the old and new revision, and on every sweep once PA-105 allows more than one replica. Idempotent handlers make this safe, but if duplicates get noisy, rows have to be claimed (for example with `UPDLOCK, READPAST`) first.
+- **At least once, handled once.** A message can arrive twice: after a crash between send and mark, after a lock expires, or after a redelivery. The inbox makes each handler's database changes happen once per message.
+- **No claiming of rows.** The publisher assumes it runs once. Two publishers running together both send every unsent row. That happens briefly while a deploy overlaps the old and new revision, and on every sweep once PA-105 allows more than one replica. The inbox makes this safe, but if the duplicate traffic gets noisy, rows have to be claimed (for example with `UPDLOCK, READPAST`) first.
 - **No ordering.** Messages may arrive in any order.
 - **No cancellation.** When the work behind a scheduled message changes or disappears, the message still arrives. The handler re-reads the current state and does nothing if the work no longer applies.
 
@@ -94,7 +118,13 @@ Handlers live in the consuming module's Application. They usually send a Mediato
 - **Cons**: needs the sequence number stored per message. Cancellation races with activation (the docs warn about this), so handlers must re-check state anyway.
 - **Why not**: re-checking state in the handler is needed regardless and is enough.
 
-### 4. Send the message from the request, after commit
+### 4. No inbox, idempotent handlers only
+
+- **Pros**: no inbox tables or transaction per handler, and the handlers planned first (ADR-0012) are naturally idempotent.
+- **Cons**: every handler must prove it's idempotent under concurrency. Check-then-create handlers, such as PA-497's personal space, become racy once PA-105 allows more than one replica. A redelivered event runs every handler again, not only the one that failed.
+- **Why not**: deduplication in one place is simpler to rely on than in every handler.
+
+### 5. Send the message from the request, after commit
 
 - **Pros**: no polling.
 - **Cons**: a crash or failure after commit loses the message, which is exactly what the outbox prevents.
@@ -107,11 +137,13 @@ Handlers live in the consuming module's Application. They usually send a Mediato
 - No transaction across modules. Each module's change and its message commit together.
 - Due work wakes the API from zero on time, without a separate worker.
 - Consumers depend only on the producing module's Contracts.
+- Each handler's database changes happen once per message, even with duplicates and concurrent copies.
 
 ### Negative
 
-- Every handler must be idempotent and tolerate stale or reordered messages.
-- Sent outbox rows accumulate until a purge exists.
+- Handlers must tolerate stale or reordered messages, and must keep their writes inside their own module's context.
+- Each handled message costs a transaction and an inbox row per handler.
+- Sent outbox rows and inbox rows accumulate until a purge exists.
 - While the API runs, the publisher queries each module's outbox every five seconds.
 
 ### Risks

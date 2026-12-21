@@ -16,7 +16,7 @@ partial class SpacesDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261221144950_AddOutbox";
+    public override string LastMigrationId => "20261221152800_AddOutboxAndInbox";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -27,6 +27,24 @@ partial class SpacesDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
         SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
+
+        modelBuilder.Entity("TaskHive.Persistence.InboxMessage", b =>
+            {
+                b.Property<string>("MessageId")
+                    .HasMaxLength(128)
+                    .HasColumnType("nvarchar(128)");
+
+                b.Property<string>("Handler")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<DateTimeOffset>("HandledAt")
+                    .HasColumnType("datetimeoffset");
+
+                b.HasKey("MessageId", "Handler");
+
+                b.ToTable("InboxMessages", "spaces");
+            });
 
         modelBuilder.Entity("TaskHive.SharedKernel.Messaging.OutboxMessage", b =>
             {

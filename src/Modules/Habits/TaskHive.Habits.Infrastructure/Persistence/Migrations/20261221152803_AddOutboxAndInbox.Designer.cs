@@ -12,8 +12,8 @@ using TaskHive.Habits.Infrastructure.Persistence;
 namespace TaskHive.Habits.Infrastructure.Persistence.Migrations;
 
 [DbContext(typeof(HabitsDbContext))]
-[Migration("20261221144955_AddOutbox")]
-partial class _20261221144955_AddOutbox
+[Migration("20261221152803_AddOutboxAndInbox")]
+partial class _20261221152803_AddOutboxAndInbox
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -25,6 +25,24 @@ partial class _20261221144955_AddOutbox
             .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
         SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
+
+        modelBuilder.Entity("TaskHive.Persistence.InboxMessage", b =>
+            {
+                b.Property<string>("MessageId")
+                    .HasMaxLength(128)
+                    .HasColumnType("nvarchar(128)");
+
+                b.Property<string>("Handler")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<DateTimeOffset>("HandledAt")
+                    .HasColumnType("datetimeoffset");
+
+                b.HasKey("MessageId", "Handler");
+
+                b.ToTable("InboxMessages", "habits");
+            });
 
         modelBuilder.Entity("TaskHive.SharedKernel.Messaging.OutboxMessage", b =>
             {
