@@ -1,7 +1,7 @@
 # ADR-0013: Outbox with publish-at, Service Bus publisher and consumer in the API
 
 **Date**: 2026-12-21
-**Status**: proposed
+**Status**: accepted
 **Deciders**: Łukasz Kot (with Claude Code)
 **Jira**: PA-257
 
