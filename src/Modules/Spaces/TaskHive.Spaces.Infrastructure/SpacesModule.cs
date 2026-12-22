@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
+using TaskHive.Persistence;
 using TaskHive.SharedKernel;
 using TaskHive.Spaces.Application;
 using TaskHive.Spaces.Infrastructure.Persistence;
@@ -16,6 +17,7 @@ public static class SpacesModule
         services
             .AddScoped<ISpacesDbContext>(provider => provider.GetRequiredService<SpacesDbContext>())
             .AddScoped<IUnitOfWork>(provider => provider.GetRequiredService<SpacesDbContext>())
+            .AddScoped<IOutboxStore, OutboxStore<SpacesDbContext>>()
             .AddScoped<ISpacesReadContext>(provider => provider.GetRequiredService<SpacesDbContext>())
             .AddScoped<MySpacesProvider>()
             .AddScoped<SpaceRemoval>()
