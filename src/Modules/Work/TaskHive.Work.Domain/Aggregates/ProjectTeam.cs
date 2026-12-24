@@ -15,16 +15,15 @@ public sealed class ProjectTeam(Project project, IReadOnlyCollection<ProjectMemb
 
     private static readonly Error LastManager = Error.Conflict("The project needs a manager. Hand it over first.");
 
+    private readonly List<ProjectMember> _members = [.. members];
+
     public Project Project => project;
 
-    public IReadOnlyCollection<ProjectMember> Members => members;
+    public IReadOnlyCollection<ProjectMember> Members => _members;
 
     public bool CanSee(UserProfileId person) => project.Access == ProjectAccess.Open || MemberOf(person) is not null;
 
-    public ProjectMember? MemberOf(UserProfileId person) => members.SingleOrDefault(m => m.UserProfileId == person);
-
-    public bool IsLastManager(UserProfileId person) =>
-        IsManager(person) && members.Count(m => m.Role == ProjectRole.Manager) == 1;
+    public ProjectMember? MemberOf(UserProfileId person) => _members.SingleOrDefault(m => m.UserProfileId == person);
 
     public Result Edit(UserProfileId actor, bool changesDetails, ProjectAccess? access, ProjectState? state)
     {
@@ -48,7 +47,7 @@ public sealed class ProjectTeam(Project project, IReadOnlyCollection<ProjectMemb
             return Ended;
         }
 
-        return access == ProjectAccess.Private && members.Count > 1
+        return access == ProjectAccess.Private && _members.Count > 1
             ? Error.Conflict("Remove the other people before making the project private.")
             : Result.Success();
     }
@@ -128,7 +127,37 @@ public sealed class ProjectTeam(Project project, IReadOnlyCollection<ProjectMemb
         return IsLastManager(person) ? LastManager : Result.Success();
     }
 
-    public ProjectMember? Depart(UserProfileId person, UserProfileId spaceOwner, DateTimeOffset now) => null;
+    public ProjectMember? Depart(UserProfileId person, UserProfileId spaceOwner, DateTimeOffset now)
+    {
+        if (MemberOf(person) is not { } departing)
+        {
+            return null;
+        }
+
+        var newManager = IsLastManager(person) ? HandOverTo(spaceOwner, now) : null;
+        departing.MarkDeleted(now);
+        _members.Remove(departing);
+
+        return newManager;
+    }
 
     private bool IsManager(UserProfileId person) => MemberOf(person)?.Role == ProjectRole.Manager;
+
+    private bool IsLastManager(UserProfileId person) =>
+        IsManager(person) && _members.Count(m => m.Role == ProjectRole.Manager) == 1;
+
+    private ProjectMember? HandOverTo(UserProfileId person, DateTimeOffset now)
+    {
+        if (MemberOf(person) is { } member)
+        {
+            member.Promote(now);
+
+            return null;
+        }
+
+        var manager = ProjectMember.CreateManager(project.Id, person, now);
+        _members.Add(manager);
+
+        return manager;
+    }
 }

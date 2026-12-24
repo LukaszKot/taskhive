@@ -5,8 +5,6 @@ using TaskHive.SharedKernel;
 using TaskHive.SharedKernel.Messaging;
 using TaskHive.SharedKernel.ValueObjects;
 using TaskHive.Spaces.Contracts;
-using TaskHive.Work.Domain.Aggregates;
-using TaskHive.Work.Domain.Entities;
 
 namespace TaskHive.Work.Application.Events;
 
@@ -61,25 +59,12 @@ public sealed class MemberDepartureHandler(
         foreach (var membership in memberships)
         {
             var team = await teams.FindAsync(membership.ProjectId, cancellationToken);
-            if (team!.IsLastManager(person))
+            if (team!.Depart(person, owner, now) is { } newManager)
             {
-                HandOver(team, owner, now);
+                db.ProjectMembers.Add(newManager);
             }
 
-            membership.MarkDeleted(now);
             await teams.TouchAsync(team.Project, cancellationToken);
-        }
-    }
-
-    private void HandOver(ProjectTeam team, UserProfileId owner, DateTimeOffset now)
-    {
-        if (team.MemberOf(owner) is { } member)
-        {
-            member.Promote(now);
-        }
-        else
-        {
-            db.ProjectMembers.Add(ProjectMember.CreateManager(team.Project.Id, owner, now));
         }
     }
 }
