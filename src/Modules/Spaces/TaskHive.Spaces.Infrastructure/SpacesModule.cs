@@ -5,7 +5,10 @@ using Microsoft.Extensions.DependencyInjection;
 
 using TaskHive.Persistence;
 using TaskHive.SharedKernel;
+using TaskHive.SharedKernel.Domain;
 using TaskHive.Spaces.Application;
+using TaskHive.Spaces.Application.Events;
+using TaskHive.Spaces.Domain.Aggregates;
 using TaskHive.Spaces.Infrastructure.Persistence;
 using TaskHive.Spaces.ReadModels;
 
@@ -21,9 +24,12 @@ public static class SpacesModule
             .AddScoped<ISpacesReadContext>(provider => provider.GetRequiredService<SpacesDbContext>())
             .AddScoped<MySpacesProvider>()
             .AddScoped<SpaceRemoval>()
-            .AddDbContext<SpacesDbContext>(options => options.UseSqlServer(
-                configuration.GetConnectionString("TaskHive"),
-                sql => sql
-                    .MigrationsHistoryTable(HistoryRepository.DefaultTableName, SpacesDbContext.Schema)
-                    .EnableRetryOnFailure()));
+            .AddSingleton<IDomainEventProcessor<Space>, SpaceEventProcessor>()
+            .AddDbContext<SpacesDbContext>((provider, options) => options
+                .UseSqlServer(
+                    configuration.GetConnectionString("TaskHive"),
+                    sql => sql
+                        .MigrationsHistoryTable(HistoryRepository.DefaultTableName, SpacesDbContext.Schema)
+                        .EnableRetryOnFailure())
+                .UseDomainEventProcessor<Space>(provider));
 }

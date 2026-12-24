@@ -2,7 +2,6 @@ using Microsoft.EntityFrameworkCore;
 
 using TaskHive.Persistence;
 using TaskHive.SharedKernel;
-using TaskHive.SharedKernel.Messaging;
 using TaskHive.SharedKernel.ValueObjects;
 using TaskHive.Spaces.Application;
 using TaskHive.Spaces.Domain.Aggregates;
@@ -22,8 +21,6 @@ public sealed class SpacesDbContext(DbContextOptions<SpacesDbContext> options, S
     public DbSet<Space> Spaces => Set<Space>();
 
     public DbSet<SpaceMembership> Memberships => Set<SpaceMembership>();
-
-    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
     IQueryable<UserProfile> ISpacesReadContext.UserProfiles => UserProfiles.AsNoTracking();
 

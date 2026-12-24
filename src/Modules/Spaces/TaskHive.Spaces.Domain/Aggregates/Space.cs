@@ -2,6 +2,7 @@ using TaskHive.SharedKernel.Domain;
 using TaskHive.SharedKernel.Results;
 using TaskHive.SharedKernel.ValueObjects;
 using TaskHive.Spaces.Domain.Entities;
+using TaskHive.Spaces.Domain.Events;
 using TaskHive.Spaces.Domain.ValueObjects;
 
 namespace TaskHive.Spaces.Domain.Aggregates;
@@ -124,6 +125,7 @@ public sealed class Space : AggregateRoot
 
         _memberships.Remove(removed);
         MembershipVersion++;
+        Raise(new MemberRemoved(Id, target));
 
         return this;
     }
@@ -144,6 +146,7 @@ public sealed class Space : AggregateRoot
             {
                 _memberships.Remove(leaving);
                 MembershipVersion++;
+                Raise(new MemberLeft(Id, member));
 
                 return this;
             });
