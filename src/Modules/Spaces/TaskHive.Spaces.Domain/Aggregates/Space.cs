@@ -1,11 +1,13 @@
+using TaskHive.SharedKernel.Domain;
 using TaskHive.SharedKernel.Results;
 using TaskHive.SharedKernel.ValueObjects;
 using TaskHive.Spaces.Domain.Entities;
+using TaskHive.Spaces.Domain.Events;
 using TaskHive.Spaces.Domain.ValueObjects;
 
 namespace TaskHive.Spaces.Domain.Aggregates;
 
-public sealed class Space
+public sealed class Space : AggregateRoot
 {
     public const string PersonalName = "Personal";
 
@@ -21,7 +23,7 @@ public sealed class Space
 
     public SpaceEmoji? Emoji { get; private set; }
 
-    public SpaceColour Colour { get; private set; } = SpaceColour.Blue;
+    public Colour Colour { get; private set; } = Colour.Blue;
 
     public DateTimeOffset CreatedAt { get; private set; }
 
@@ -44,7 +46,7 @@ public sealed class Space
     {
         var parsedName = SpaceName.Create(name);
         var parsedEmoji = SpaceEmoji.Create(emoji);
-        var parsedColour = SpaceColour.Create(colour);
+        var parsedColour = Colour.Create(colour);
 
         return Result.Combine(parsedName, parsedEmoji, parsedColour)
             .OnSuccess(() =>
@@ -123,6 +125,7 @@ public sealed class Space
 
         _memberships.Remove(removed);
         MembershipVersion++;
+        Raise(new MemberRemoved(Id, target));
 
         return this;
     }
@@ -143,6 +146,7 @@ public sealed class Space
             {
                 _memberships.Remove(leaving);
                 MembershipVersion++;
+                Raise(new MemberLeft(Id, member));
 
                 return this;
             });

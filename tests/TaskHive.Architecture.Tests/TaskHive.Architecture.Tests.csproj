@@ -16,6 +16,7 @@
     <ProjectReference Include="../../src/BuildingBlocks/TaskHive.Sync/TaskHive.Sync.csproj" />
     <ProjectReference Include="../../src/Modules/Habits/TaskHive.Habits.Infrastructure/TaskHive.Habits.Infrastructure.csproj" />
     <ProjectReference Include="../../src/Modules/Spaces/TaskHive.Spaces.Infrastructure/TaskHive.Spaces.Infrastructure.csproj" />
+    <ProjectReference Include="../../src/Modules/Work/TaskHive.Work.Infrastructure/TaskHive.Work.Infrastructure.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,3 +1,4 @@
+using TaskHive.SharedKernel.ValueObjects;
 using TaskHive.Spaces.Domain.ValueObjects;
 
 namespace TaskHive.Spaces.Domain.Aggregates;

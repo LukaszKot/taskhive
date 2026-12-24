@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 
 using TaskHive.IntegrationTests.Sync;
 using TaskHive.Persistence;
@@ -14,7 +15,10 @@ public class InboxTests(SyncDatabaseFixture fixture) : IClassFixture<SyncDatabas
 
     private readonly string _messageId = Guid.NewGuid().ToString();
 
-    private Inbox<SyncTestDbContext> Inbox => new(fixture.Services.GetRequiredService<IServiceScopeFactory>(), fixture.Clock);
+    private Inbox<SyncTestDbContext> Inbox => new(
+        fixture.Services.GetRequiredService<IServiceScopeFactory>(),
+        fixture.Clock,
+        NullLogger<Inbox<SyncTestDbContext>>.Instance);
 
     [Fact]
     public async Task A_message_is_handled_once_per_handler()

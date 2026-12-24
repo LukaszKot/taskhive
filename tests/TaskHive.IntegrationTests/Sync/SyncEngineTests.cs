@@ -210,7 +210,7 @@ public class SyncEngineTests(SyncDatabaseFixture fixture) : IClassFixture<SyncDa
     {
         var note = Guid.NewGuid();
         var otherSpace = new SpaceId(Guid.NewGuid());
-        await PushAsync(otherSpace, Create(note, ("title", "theirs", At0900)));
+        await PushAsync(otherSpace, [Create(note, ("title", "theirs", At0900))]);
 
         var result = await PushAsync(Edit(note, ("title", "mine", At0905)));
 
@@ -236,8 +236,114 @@ public class SyncEngineTests(SyncDatabaseFixture fixture) : IClassFixture<SyncDa
         await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => staleContext.SaveChangesAsync(TestContext.Current.CancellationToken));
     }
 
+    [Fact]
+    public async Task A_rejected_create_leaves_nothing_behind_and_the_rest_of_the_batch_applies()
+    {
+        var me = new UserProfileId(Guid.NewGuid());
+        var rejected = Guid.NewGuid();
+        var accepted = Guid.NewGuid();
+
+        var result = await PushAsAsync(me, Card(rejected, new UserProfileId(Guid.NewGuid()), "theirs"), Card(accepted, me, "mine"));
+
+        Assert.Equal([SyncMutationResult.Rejected, SyncMutationResult.Accepted], result.Results.Select(r => r.Status));
+        Assert.Equal("Only the owner can change a card.", result.Results[0].Reason);
+        await using var scope = fixture.ScopeFor(_space);
+        var ids = await scope.ServiceProvider.GetRequiredService<SyncTestDbContext>().Cards
+            .Select(card => card.Id).ToListAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(new TestCardId(accepted), Assert.Single(ids));
+    }
+
+    [Fact]
+    public async Task A_rejected_edit_changes_nothing()
+    {
+        var owner = new UserProfileId(Guid.NewGuid());
+        var card = Guid.NewGuid();
+        await PushAsAsync(owner, Card(card, owner, "mine", shared: true));
+
+        var edit = await PushAsAsync(new UserProfileId(Guid.NewGuid()), CardEdit(card, "title", "changed", At0905));
+        var delete = await PushAsAsync(new UserProfileId(Guid.NewGuid()), Delete(card, At0905) with { Table = "cards" });
+
+        Assert.Equal(SyncMutationResult.Rejected, Assert.Single(edit.Results).Status);
+        Assert.Equal(SyncMutationResult.Rejected, Assert.Single(delete.Results).Status);
+        Assert.Equal("mine", Assert.Single((await PullAllAsync(_space, owner)).Changes["cards"]).Fields["title"].GetString());
+    }
+
+    [Fact]
+    public async Task Rules_judge_only_the_fields_that_really_change()
+    {
+        var owner = new UserProfileId(Guid.NewGuid());
+        var other = new UserProfileId(Guid.NewGuid());
+        var card = Guid.NewGuid();
+        await PushAsAsync(owner, Card(card, owner, "mine", shared: true));
+
+        var result = await PushAsAsync(
+            other,
+            CardEdit(card, "title", "older", At0900),
+            CardEdit(card, "title", "mine", At0905),
+            CardEdit(card, "title", "newer", At0910));
+
+        Assert.Equal(
+            [SyncMutationResult.Accepted, SyncMutationResult.Accepted, SyncMutationResult.Rejected],
+            result.Results.Select(r => r.Status));
+        Assert.Equal(At0901, Assert.Single((await PullAllAsync(_space, other)).Changes["cards"]).Clocks["title"]);
+    }
+
+    [Fact]
+    public async Task Changes_made_by_the_rules_are_saved_with_the_push_and_not_repeated_by_a_replay()
+    {
+        var me = new UserProfileId(Guid.NewGuid());
+        var create = Card(Guid.NewGuid(), me, "mine");
+
+        await PushAsAsync(me, create);
+        await PushAsAsync(me, create);
+
+        Assert.Equal("mine", Assert.Single((await PullAllAsync(_space, me)).Changes["tags"]).Fields["name"].GetString());
+    }
+
+    [Fact]
+    public async Task A_row_the_caller_cannot_see_is_a_removal_until_it_becomes_visible()
+    {
+        var owner = new UserProfileId(Guid.NewGuid());
+        var other = new UserProfileId(Guid.NewGuid());
+        var card = Guid.NewGuid();
+        await PushAsAsync(owner, Card(card, owner, "mine"));
+
+        var hidden = await PullAllAsync(_space, other);
+        await PushAsAsync(owner, CardEdit(card, "shared", true, At0905));
+        var shared = await PullAsync(_space, hidden.Cursor, other);
+        await PushAsAsync(owner, CardEdit(card, "shared", false, At0910));
+        var hiddenAgain = await PullAsync(_space, shared.Cursor, other);
+
+        Assert.DoesNotContain("cards", hidden.Changes.Keys);
+        Assert.Equal(card, Assert.Single(hidden.Removals["cards"]));
+        Assert.Equal(card, Assert.Single(shared.Changes["cards"]).Id);
+        Assert.Empty(shared.Removals);
+        Assert.DoesNotContain("cards", hiddenAgain.Changes.Keys);
+        Assert.Equal(card, Assert.Single(hiddenAgain.Removals["cards"]));
+        Assert.Empty((await PullAllAsync(_space, owner)).Removals);
+    }
+
+    private static SyncMutation Card(Guid id, UserProfileId owner, string title, bool shared = false) => new(
+        Guid.NewGuid(),
+        "cards",
+        id,
+        new Dictionary<string, SyncFieldChange>
+        {
+            ["title"] = new(JsonSerializer.SerializeToElement(title), At0901),
+            ["owner"] = new(JsonSerializer.SerializeToElement(new { value = owner.Value }), At0901),
+            ["shared"] = new(JsonSerializer.SerializeToElement(shared), At0901),
+        },
+        null);
+
+    private static SyncMutation CardEdit(Guid id, string field, object value, string stamp) => new(
+        Guid.NewGuid(),
+        "cards",
+        id,
+        new Dictionary<string, SyncFieldChange> { [field] = new(JsonSerializer.SerializeToElement(value), stamp) },
+        null);
+
     private static int Count(SyncPage page) =>
-        page.Changes.Values.Sum(rows => rows.Count) + page.Tombstones.Values.Sum(ids => ids.Count);
+        page.Changes.Values.Sum(rows => rows.Count) + page.Tombstones.Values.Sum(ids => ids.Count) + page.Removals.Values.Sum(ids => ids.Count);
 
     private static SyncMutation Create(Guid id, params (string Field, string? Value, string Stamp)[] fields) => Edit(id, fields);
 
@@ -252,9 +358,11 @@ public class SyncEngineTests(SyncDatabaseFixture fixture) : IClassFixture<SyncDa
 
     private Task<PushResult> PushAsync(params SyncMutation[] mutations) => PushAsync(_space, mutations);
 
-    private async Task<PushResult> PushAsync(SpaceId spaceId, params SyncMutation[] mutations)
+    private Task<PushResult> PushAsAsync(UserProfileId member, params SyncMutation[] mutations) => PushAsync(_space, mutations, member);
+
+    private async Task<PushResult> PushAsync(SpaceId spaceId, SyncMutation[] mutations, UserProfileId? member = null)
     {
-        await using var scope = fixture.ScopeFor(spaceId);
+        await using var scope = fixture.ScopeFor(spaceId, member);
         var handler = ActivatorUtilities.CreateInstance<PushChangesHandler>(scope.ServiceProvider);
 
         var result = await handler.Handle(new PushChangesCommand(mutations), TestContext.Current.CancellationToken);
@@ -265,9 +373,9 @@ public class SyncEngineTests(SyncDatabaseFixture fixture) : IClassFixture<SyncDa
 
     private Task<SyncPage> PullAsync(string? cursor) => PullAsync(_space, cursor);
 
-    private async Task<SyncPage> PullAsync(SpaceId spaceId, string? cursor)
+    private async Task<SyncPage> PullAsync(SpaceId spaceId, string? cursor, UserProfileId? member = null)
     {
-        await using var scope = fixture.ScopeFor(spaceId);
+        await using var scope = fixture.ScopeFor(spaceId, member);
         var handler = ActivatorUtilities.CreateInstance<PullChangesHandler>(scope.ServiceProvider);
 
         var result = await handler.Handle(new PullChangesQuery(cursor), TestContext.Current.CancellationToken);
@@ -277,15 +385,16 @@ public class SyncEngineTests(SyncDatabaseFixture fixture) : IClassFixture<SyncDa
 
     private Task<SyncPage> PullAllAsync() => PullAllAsync(_space);
 
-    private async Task<SyncPage> PullAllAsync(SpaceId spaceId)
+    private async Task<SyncPage> PullAllAsync(SpaceId spaceId, UserProfileId? member = null)
     {
         var changes = new Dictionary<string, List<SyncRow>>();
         var tombstones = new Dictionary<string, List<Guid>>();
+        var removals = new Dictionary<string, List<Guid>>();
         SyncPage page;
         string? cursor = null;
         do
         {
-            page = await PullAsync(spaceId, cursor);
+            page = await PullAsync(spaceId, cursor, member);
             foreach (var (table, rows) in page.Changes)
             {
                 changes.TryAdd(table, []);
@@ -298,6 +407,12 @@ public class SyncEngineTests(SyncDatabaseFixture fixture) : IClassFixture<SyncDa
                 tombstones[table].AddRange(ids);
             }
 
+            foreach (var (table, ids) in page.Removals)
+            {
+                removals.TryAdd(table, []);
+                removals[table].AddRange(ids);
+            }
+
             cursor = page.Cursor;
         }
         while (page.HasMore);
@@ -305,6 +420,7 @@ public class SyncEngineTests(SyncDatabaseFixture fixture) : IClassFixture<SyncDa
         return new SyncPage(
             changes.ToDictionary(c => c.Key, c => (IReadOnlyList<SyncRow>)c.Value),
             tombstones.ToDictionary(t => t.Key, t => (IReadOnlyList<Guid>)t.Value),
+            removals.ToDictionary(r => r.Key, r => (IReadOnlyList<Guid>)r.Value),
             page.Cursor,
             false);
     }

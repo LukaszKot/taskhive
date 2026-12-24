@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../../BuildingBlocks/TaskHive.Sync/TaskHive.Sync.csproj" />
+    <ProjectReference Include="../../Spaces/TaskHive.Spaces.Contracts/TaskHive.Spaces.Contracts.csproj" />
+    <ProjectReference Include="../TaskHive.Work.Domain/TaskHive.Work.Domain.csproj" />
+    <ProjectReference Include="../TaskHive.Work.Contracts/TaskHive.Work.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>

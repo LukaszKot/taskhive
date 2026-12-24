@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 
 using TaskHive.Habits.Infrastructure.Persistence;
 using TaskHive.Spaces.Infrastructure.Persistence;
+using TaskHive.Work.Infrastructure.Persistence;
 
 namespace TaskHive.Api;
 
@@ -15,5 +16,6 @@ public static class DatabaseMigrator
 
         await scope.ServiceProvider.GetRequiredService<HabitsDbContext>().Database.MigrateAsync(cancellationToken);
         await scope.ServiceProvider.GetRequiredService<SpacesDbContext>().Database.MigrateAsync(cancellationToken);
+        await scope.ServiceProvider.GetRequiredService<WorkDbContext>().Database.MigrateAsync(cancellationToken);
     }
 }

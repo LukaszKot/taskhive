@@ -27,7 +27,7 @@ public static class SyncMerge
         return null;
     }
 
-    public static bool CreatesRow(SyncMutation mutation) => mutation.Fields is { Count: > 0 };
+    public static bool CreatesRow(SyncMutation mutation) => mutation is { Fields.Count: > 0, Delete: null };
 
     public static void Apply(IMergeTarget target, SyncMutation mutation, DateTimeOffset now, TimeSpan maxSkew)
     {

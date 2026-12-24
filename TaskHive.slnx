@@ -27,6 +27,13 @@
     <Project Path="src/Modules/Spaces/TaskHive.Spaces.ReadModels/TaskHive.Spaces.ReadModels.csproj" />
     <Project Path="src/Modules/Spaces/TaskHive.Spaces.UnitTests/TaskHive.Spaces.UnitTests.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/Work/">
+    <Project Path="src/Modules/Work/TaskHive.Work.Application/TaskHive.Work.Application.csproj" />
+    <Project Path="src/Modules/Work/TaskHive.Work.Contracts/TaskHive.Work.Contracts.csproj" />
+    <Project Path="src/Modules/Work/TaskHive.Work.Domain/TaskHive.Work.Domain.csproj" />
+    <Project Path="src/Modules/Work/TaskHive.Work.Infrastructure/TaskHive.Work.Infrastructure.csproj" />
+    <Project Path="src/Modules/Work/TaskHive.Work.UnitTests/TaskHive.Work.UnitTests.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/TaskHive.IntegrationTests/TaskHive.IntegrationTests.csproj" />
     <Project Path="tests/TaskHive.Architecture.Tests/TaskHive.Architecture.Tests.csproj" />

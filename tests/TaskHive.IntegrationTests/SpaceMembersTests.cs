@@ -20,6 +20,27 @@ public class SpaceMembersTests(ApiFixture fixture) : SpaceTestsBase(fixture), IC
         Assert.True((await MembersAsync(owner, spaceId))[0].IsYou);
     }
 
+    [Fact]
+    public async Task A_space_tells_each_member_their_own_ID()
+    {
+        var (_, spaceId) = await OnboardedUserAsync();
+        var (member, memberId) = await MemberOfAsync(spaceId, "Member");
+
+        Assert.Equal(memberId, (await SpacesOfAsync(member)).Single(s => s.Id == spaceId).MemberId);
+        Assert.Equal(memberId, (await member.GetFromJsonAsync<Space>($"/api/v1/spaces/{spaceId}", Token))!.MemberId);
+    }
+
+    [Fact]
+    public async Task A_created_space_tells_its_owner_their_own_ID()
+    {
+        var (owner, _) = await OnboardedUserAsync();
+
+        var response = await owner.PostAsJsonAsync("/api/v1/spaces", new { name = "Work" }, Token);
+        var space = await response.Content.ReadFromJsonAsync<Space>(Token);
+
+        Assert.Equal((await MembersAsync(owner, space!.Id)).Single().Id, space.MemberId);
+    }
+
     [Theory]
     [InlineData("Owner", HttpStatusCode.NoContent)]
     [InlineData("Admin", HttpStatusCode.NoContent)]

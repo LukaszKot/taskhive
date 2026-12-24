@@ -18,6 +18,6 @@ public sealed class UpdateSpaceHandler(ISpacesDbContext db) : ICommandHandler<Up
 
         return canChangeSettings
             .OnSuccess(() => space.ChangeSettings(command.Name, command.Emoji, command.Colour))
-            .OnSuccess(changed => changed.ToContract(caller.Role));
+            .OnSuccess(changed => changed.ToContract(caller.Role, caller.UserProfileId));
     }
 }

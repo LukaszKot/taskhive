@@ -1,6 +1,7 @@
 using Mediator;
 
 using TaskHive.SharedKernel.Results;
+using TaskHive.SharedKernel.ValueObjects;
 using TaskHive.Spaces.Contracts;
 using TaskHive.Spaces.Domain.ValueObjects;
 

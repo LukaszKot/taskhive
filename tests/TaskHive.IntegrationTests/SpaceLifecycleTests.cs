@@ -14,7 +14,7 @@ public class SpaceLifecycleTests(ApiFixture fixture) : SpaceTestsBase(fixture), 
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var created = await response.Content.ReadFromJsonAsync<Space>(Token);
-        Assert.Equal(new Space(created!.Id, "Work", "Owner", "🐝", "Teal"), created);
+        Assert.Equal(new Space(created!.Id, "Work", "Owner", "🐝", "Teal", created.MemberId), created);
         Assert.Equal($"/api/v1/spaces/{created.Id}", response.Headers.Location?.OriginalString);
         Assert.Contains(created, await SpacesOfAsync(client));
         Assert.Equal(created, await client.GetFromJsonAsync<Space>($"/api/v1/spaces/{created.Id}", Token));
@@ -76,7 +76,7 @@ public class SpaceLifecycleTests(ApiFixture fixture) : SpaceTestsBase(fixture), 
         var response = await client.PutAsJsonAsync($"/api/v1/spaces/{spaceId}", new { name = "Home", emoji = "🏠", colour = "Green" }, Token);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var expected = new Space(spaceId, "Home", "Owner", "🏠", "Green");
+        var expected = new Space(spaceId, "Home", "Owner", "🏠", "Green", (await SpacesOfAsync(client)).Single().MemberId);
         Assert.Equal(expected, await response.Content.ReadFromJsonAsync<Space>(Token));
         Assert.Equal(expected, await client.GetFromJsonAsync<Space>($"/api/v1/spaces/{spaceId}", Token));
     }

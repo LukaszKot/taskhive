@@ -13,6 +13,7 @@ using TaskHive.Spaces.Application.Commands;
 using TaskHive.Spaces.Contracts;
 using TaskHive.Spaces.Infrastructure;
 using TaskHive.Sync;
+using TaskHive.Work.Infrastructure;
 
 const string ApiUserPolicy = "ApiUser";
 
@@ -30,6 +31,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<SpaceContext>();
 builder.Services.AddHabitsModule(builder.Configuration);
 builder.Services.AddSpacesModule(builder.Configuration);
+builder.Services.AddWorkModule(builder.Configuration);
 builder.Services.AddSync();
 builder.Services.AddMessaging(builder.Configuration);
 builder.Services.AddMediator((MediatorOptions options) =>

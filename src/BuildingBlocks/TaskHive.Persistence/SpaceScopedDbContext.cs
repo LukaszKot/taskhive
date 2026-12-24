@@ -4,6 +4,7 @@ using System.Reflection;
 using Microsoft.EntityFrameworkCore;
 
 using TaskHive.SharedKernel;
+using TaskHive.SharedKernel.Domain;
 using TaskHive.SharedKernel.Messaging;
 using TaskHive.SharedKernel.Sync;
 using TaskHive.SharedKernel.ValueObjects;
@@ -39,7 +40,10 @@ public abstract class SpaceScopedDbContext(DbContextOptions options, SpaceContex
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
+        configurationBuilder.IgnoreAny<IDomainEvent>();
         configurationBuilder.Properties<SpaceId>().HaveConversion<SpaceIdConverter>();
+        configurationBuilder.Properties<UserProfileId>().HaveConversion<UserProfileIdConverter>();
+        configurationBuilder.Properties<Colour>().HaveConversion<ColourConverter>();
         configurationBuilder.Properties<FieldClocks>().HaveConversion<FieldClocksConverter>();
     }
 

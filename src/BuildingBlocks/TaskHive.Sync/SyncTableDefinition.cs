@@ -1,5 +1,6 @@
 using System.Text.Json;
 
+using TaskHive.SharedKernel.Results;
 using TaskHive.SharedKernel.Sync;
 
 namespace TaskHive.Sync;
@@ -18,11 +19,20 @@ public sealed class SyncTableDefinition<TEntity, TId>(
 
     public IReadOnlyDictionary<string, SyncField> Fields => _fields;
 
-    public SyncTableDefinition<TEntity, TId> Field<TValue>(string field, Func<TEntity, TValue> get, Action<TEntity, TValue> set)
+    public SyncTableDefinition<TEntity, TId> Field<TValue>(string field, Func<TEntity, TValue> get, Action<TEntity, TValue> set) =>
+        Field<TValue, TValue>(field, get, value => value, Result<TValue>.Success, set);
+
+    public SyncTableDefinition<TEntity, TId> Field<TValue, TWire>(
+        string field,
+        Func<TEntity, TValue> get,
+        Func<TValue, TWire> toWire,
+        Func<TWire, Result<TValue>> parse,
+        Action<TEntity, TValue> set)
     {
         _fields.Add(field, new SyncField(
-            entity => JsonSerializer.SerializeToElement(get(entity), JsonSerializerOptions.Web),
-            value => JsonSerializer.Deserialize<TValue>(value, JsonSerializerOptions.Web),
+            entity => get(entity),
+            entity => JsonSerializer.SerializeToElement(toWire(get(entity)), JsonSerializerOptions.Web),
+            value => Parse(field, value, parse),
             (entity, value) => set(entity, (TValue)value!)));
 
         return this;
@@ -34,8 +44,22 @@ public sealed class SyncTableDefinition<TEntity, TId>(
 
     internal TEntity Create(Guid id) => create(toId(id));
 
+    private static Result<object?> Parse<TValue, TWire>(string field, JsonElement value, Func<TWire, Result<TValue>> parse)
+    {
+        try
+        {
+            return parse(JsonSerializer.Deserialize<TWire>(value, JsonSerializerOptions.Web)!)
+                .OnSuccess(parsed => Result<object?>.Success(parsed));
+        }
+        catch (JsonException)
+        {
+            return Error.Validation($"The value of field '{field}' is not valid.");
+        }
+    }
+
     public sealed record SyncField(
+        Func<TEntity, object?> Get,
         Func<TEntity, JsonElement> Read,
-        Func<JsonElement, object?> Convert,
+        Func<JsonElement, Result<object?>> Convert,
         Action<TEntity, object?> Write);
 }

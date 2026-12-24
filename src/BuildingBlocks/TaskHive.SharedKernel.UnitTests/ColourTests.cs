@@ -1,9 +1,9 @@
 using TaskHive.SharedKernel.Results;
-using TaskHive.Spaces.Domain.ValueObjects;
+using TaskHive.SharedKernel.ValueObjects;
 
-namespace TaskHive.Spaces.UnitTests;
+namespace TaskHive.SharedKernel.UnitTests;
 
-public class SpaceColourTests
+public class ColourTests
 {
     [Theory]
     [InlineData("Red")]
@@ -17,19 +17,19 @@ public class SpaceColourTests
     [InlineData("Grey")]
     public void A_palette_colour_is_valid(string value)
     {
-        Assert.Equal(value, SpaceColour.Create(value).Value.Value);
+        Assert.Equal(value, Colour.Create(value).Value.Value);
     }
 
     [Fact]
     public void A_palette_colour_equals_its_named_instance()
     {
-        Assert.Equal(SpaceColour.Teal, SpaceColour.Create("Teal").Value);
+        Assert.Equal(Colour.Teal, Colour.Create("Teal").Value);
     }
 
     [Fact]
     public void No_colour_means_blue()
     {
-        Assert.Equal(SpaceColour.Blue, SpaceColour.Create(null).Value);
+        Assert.Equal(Colour.Blue, Colour.Create(null).Value);
     }
 
     [Theory]
@@ -39,6 +39,6 @@ public class SpaceColourTests
     [InlineData("")]
     public void A_colour_outside_the_palette_is_invalid(string value)
     {
-        Assert.Equal(ErrorType.Validation, SpaceColour.Create(value).Error?.Type);
+        Assert.Equal(ErrorType.Validation, Colour.Create(value).Error?.Type);
     }
 }
