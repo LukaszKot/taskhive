@@ -133,6 +133,27 @@ public class ResultTests
     }
 
     [Fact]
+    public async Task An_async_step_with_a_condition_runs_only_when_it_holds_after_a_success()
+    {
+        var calls = 0;
+        Task<Result> Fail()
+        {
+            calls++;
+
+            return Task.FromResult(Result.Failure(EmojiError));
+        }
+
+        var ran = await Result.Success().OnSuccessIfAsync(true, Fail);
+        var skipped = await Result.Success().OnSuccessIfAsync(false, Fail);
+        var failedBefore = await Result.Failure(NameError).OnSuccessIfAsync(true, Fail);
+
+        Assert.Equal(1, calls);
+        Assert.Same(EmojiError, ran.Error);
+        Assert.True(skipped.IsSuccess);
+        Assert.Same(NameError, failedBefore.Error);
+    }
+
+    [Fact]
     public void A_typed_tap_sees_the_value_and_keeps_it()
     {
         var seen = 0;
