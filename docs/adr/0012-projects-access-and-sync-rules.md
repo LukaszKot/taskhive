@@ -80,6 +80,7 @@ public interface ISyncRules<TEntity> where TEntity : class, ISynced
   - It returns a `Result`. The error's description goes back to the client as a rejection, and the client drops the mutation from its outbox.
   - Visibility comes first. A mutation on a row the caller can't see is rejected, whatever it carries. Every space member learns hidden rows' IDs from removals, so accepting a write that happens to match the stored values would let someone test guesses.
   - On a visible row, rules judge only the fields a mutation actually changes: a newer stamp and a different value. So a write that changes nothing, such as a replay, is allowed and push stays idempotent.
+  - A newer stamp on an unchanged value is stored, as ADR-0009 requires, only if the rules would let the caller change that field. Otherwise the write is accepted and the stamp dropped. Without this, anyone who can see a project could push its current name with a stamp slightly ahead, and a manager's next edit would lose.
   - A mutation on a tombstone is accepted without calling the rules, as before.
   - A mutation that creates and deletes an unknown row at once is accepted and stores nothing.
 - **`AppliedAsync`** runs after the merge with the fields that were applied. It makes the server-side changes described below, in the same save.
@@ -155,7 +156,7 @@ There is **no transaction across modules**; ADR-0007 stands. This replaces ADR-0
   - Everything is server-stamped and touched, so other members pull the change.
   - Handling is idempotent: the inbox (ADR-0013) skips a duplicate, and a second run would find no live rows of that person.
   - It does nothing if the space is gone, or if the person is a member of the space again by the time the event is handled.
-- **Until the event is handled**, the departed person still has project rows. They can't use them: every sync call goes through `SpaceMembershipFilter`, which answers 404 to anyone outside the space. A Manager adding someone at the moment they leave is cleaned up the same way, because the event is handled after both commit.
+- **Until the event is handled**, the departed person still has project rows. They can't use them: every sync call goes through `SpaceMembershipFilter`, which answers 404 to anyone outside the space.
 - PA-116 is therefore blocked by PA-257.
 
 ### The first space data eraser
@@ -205,5 +206,8 @@ Work registers the first **`ISpaceDataEraser`**. It hard-deletes preferences, me
 ### Risks
 - **Touching every child row doesn't scale to tasks.** It is fine for project members. Tasks (PA-118) will need a pull scoped to one project when access is gained.
 - **The same preference created on two offline devices.** The second is rejected, and that toggle is lost.
+- **A write that overlaps a departure.** A push that adds someone checks their space membership, then saves in the Work module. If the person leaves in between and the event is handled before that save, their row stays, because no later event removes it. The event is published up to five seconds after the departure, so the push would have to stall for that long. The person can't use the row, and a Manager can remove it.
+- **A write that overlaps a space delete.** The eraser runs before the space row is deleted (ADR-0007), so a push already past the membership filter can add rows that outlive the space. Nobody can reach them. Erasing again on `SpaceDeleted` (PA-497) would close this.
+- **A rejected edit stays on the client.** A rejection doesn't change the row, so the next pull doesn't return it, and ADR-0003's "takes the server's state on the next pull" isn't enough. Before PA-111 builds the web client, either the push result must carry the current row, or clients must keep the last server copy to roll back to.
 - **An event that is never handled.** The person's project rows would stay. PA-257 guarantees delivery, and consumers tolerate duplicates.
 - **Visibility expressions must test `IsDeleted` themselves.** Pull ignores the `NotDeleted` filter for the whole query, subqueries included.

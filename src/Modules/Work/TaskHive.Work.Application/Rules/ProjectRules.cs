@@ -7,6 +7,7 @@ using TaskHive.Sync;
 using TaskHive.Work.Domain;
 using TaskHive.Work.Domain.Aggregates;
 using TaskHive.Work.Domain.Entities;
+using TaskHive.Work.Domain.ValueObjects;
 
 namespace TaskHive.Work.Application.Rules;
 
@@ -33,8 +34,8 @@ public sealed class ProjectRules(IWorkDbContext db, ProjectTeams teams) : ISyncR
             : team.Edit(
                 write.Caller.MemberId,
                 write.Changes(SyncFields.Name, SyncFields.Purpose, SyncFields.Colour),
-                write.ValueAfter(SyncFields.Access, project.Access),
-                write.ValueAfter(SyncFields.State, project.State));
+                write.ValueAfter<ProjectAccess?>(SyncFields.Access, null),
+                write.ValueAfter<ProjectState?>(SyncFields.State, null));
     }
 
     public async Task AppliedAsync(SyncWrite<Project> write, CancellationToken cancellationToken)

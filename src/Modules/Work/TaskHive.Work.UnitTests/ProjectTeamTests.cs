@@ -36,9 +36,9 @@ public class ProjectTeamTests
     {
         var team = Team("Open");
 
-        Assert.Equal(expected, team.Edit(Person(actor), true, ProjectAccess.Open, ProjectState.Active).Error?.Type);
-        Assert.Equal(expected, team.Edit(Person(actor), false, ProjectAccess.Limited, ProjectState.Active).Error?.Type);
-        Assert.Equal(expected, team.Edit(Person(actor), false, ProjectAccess.Open, ProjectState.Ended).Error?.Type);
+        Assert.Equal(expected, team.Edit(Person(actor), true, null, null).Error?.Type);
+        Assert.Equal(expected, team.Edit(Person(actor), false, ProjectAccess.Limited, null).Error?.Type);
+        Assert.Equal(expected, team.Edit(Person(actor), false, null, ProjectState.Ended).Error?.Type);
     }
 
     [Theory]
@@ -46,15 +46,15 @@ public class ProjectTeamTests
     [InlineData("Guest")]
     [InlineData(Outsider)]
     public void An_edit_that_changes_nothing_is_allowed(string actor) =>
-        Assert.True(Team("Open").Edit(Person(actor), false, ProjectAccess.Open, ProjectState.Active).IsSuccess);
+        Assert.True(Team("Open").Edit(Person(actor), false, null, null).IsSuccess);
 
     [Fact]
     public void A_hidden_project_is_not_found_whatever_the_action()
     {
         var team = Team("Limited");
 
-        Assert.Equal(ProjectTeam.NotFound, team.Edit(_outsider, false, ProjectAccess.Limited, ProjectState.Active).Error);
-        Assert.Equal(ProjectTeam.NotFound, team.Edit(_outsider, true, ProjectAccess.Limited, ProjectState.Active).Error);
+        Assert.Equal(ProjectTeam.NotFound, team.Edit(_outsider, false, null, null).Error);
+        Assert.Equal(ProjectTeam.NotFound, team.Edit(_outsider, true, null, null).Error);
         Assert.Equal(ProjectTeam.NotFound, team.Delete(_outsider).Error);
         Assert.Equal(ProjectTeam.NotFound, team.Add(_outsider, _outsider, ProjectRole.Member).Error);
         Assert.Equal(ProjectTeam.NotFound, team.ChangeRole(_outsider, _member, ProjectRole.Guest).Error);
@@ -66,11 +66,11 @@ public class ProjectTeamTests
     {
         var team = Team("Open", "Ended");
 
-        Assert.Equal(ErrorType.Conflict, team.Edit(_manager, true, ProjectAccess.Open, ProjectState.Ended).Error?.Type);
-        Assert.Equal(ErrorType.Conflict, team.Edit(_manager, false, ProjectAccess.Limited, ProjectState.Ended).Error?.Type);
-        Assert.True(team.Edit(_manager, false, ProjectAccess.Open, ProjectState.Active).IsSuccess);
+        Assert.Equal(ErrorType.Conflict, team.Edit(_manager, true, null, null).Error?.Type);
+        Assert.Equal(ErrorType.Conflict, team.Edit(_manager, false, ProjectAccess.Limited, null).Error?.Type);
+        Assert.True(team.Edit(_manager, false, null, ProjectState.Active).IsSuccess);
         Assert.True(team.Edit(_manager, true, ProjectAccess.Limited, ProjectState.Active).IsSuccess);
-        Assert.True(Team("Open").Edit(_manager, true, ProjectAccess.Open, ProjectState.Ended).IsSuccess);
+        Assert.True(Team("Open").Edit(_manager, true, null, ProjectState.Ended).IsSuccess);
     }
 
     [Fact]
@@ -78,8 +78,8 @@ public class ProjectTeamTests
     {
         var alone = new ProjectTeam(ProjectWith("Open", "Active"), [MemberWith(_manager, ProjectRole.Manager)]);
 
-        Assert.Equal(ErrorType.Conflict, Team("Open").Edit(_manager, false, ProjectAccess.Private, ProjectState.Active).Error?.Type);
-        Assert.True(alone.Edit(_manager, false, ProjectAccess.Private, ProjectState.Active).IsSuccess);
+        Assert.Equal(ErrorType.Conflict, Team("Open").Edit(_manager, false, ProjectAccess.Private, null).Error?.Type);
+        Assert.True(alone.Edit(_manager, false, ProjectAccess.Private, null).IsSuccess);
     }
 
     [Theory]

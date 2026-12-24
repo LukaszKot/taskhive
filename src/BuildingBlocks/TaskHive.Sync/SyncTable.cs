@@ -72,22 +72,27 @@ internal sealed class SyncTable<TContext, TEntity, TId>(
         }
 
         var entity = stored ?? definition.Create(mutation.Id);
-        var write = new SyncWrite<TEntity>(
-            entity,
-            Caller,
-            now,
-            stored is null,
-            mutation.Delete is not null,
-            ChangesTo(entity, mutation, values.Value, now));
+        var newer = NewerFields(entity, mutation, values.Value, now);
+        var changes = newer.Where(field => !Equals(definition.Fields[field.Key].Get(entity), field.Value.Value)).ToDictionary();
+        SyncWrite<TEntity> WriteOf(IReadOnlyDictionary<string, SyncWriteField> fields) =>
+            new(entity, Caller, now, stored is null, mutation.Delete is not null, fields);
 
-        return await (await rules.CheckAsync(write, cancellationToken)).OnSuccessAsync(async () =>
+        var write = WriteOf(changes);
+        var result = await rules.CheckAsync(write, cancellationToken);
+        var mayRestamp = changes.Count == newer.Count
+            || (result.IsSuccess && (await rules.CheckAsync(WriteOf(newer), cancellationToken)).IsSuccess);
+        var merged = mayRestamp || mutation.Fields is null
+            ? mutation
+            : mutation with { Fields = mutation.Fields.Where(field => changes.ContainsKey(field.Key)).ToDictionary() };
+
+        return await result.OnSuccessAsync(async () =>
         {
             if (stored is null)
             {
                 context.Add(entity);
             }
 
-            SyncMerge.Apply(new EntityTarget(entity, definition, values.Value), mutation, now, options.MaxClockSkew);
+            SyncMerge.Apply(new EntityTarget(entity, definition, values.Value), merged, now, options.MaxClockSkew);
             await rules.AppliedAsync(write, cancellationToken);
         });
     }
@@ -131,24 +136,23 @@ internal sealed class SyncTable<TContext, TEntity, TId>(
         return values;
     }
 
-    private Dictionary<string, SyncWriteField> ChangesTo(
+    private Dictionary<string, SyncWriteField> NewerFields(
         TEntity entity,
         SyncMutation mutation,
         Dictionary<string, object?> values,
         DateTimeOffset now)
     {
-        var changes = new Dictionary<string, SyncWriteField>();
+        var newer = new Dictionary<string, SyncWriteField>();
         foreach (var (name, change) in mutation.Fields ?? new Dictionary<string, SyncFieldChange>())
         {
             var stamp = Hlc.Parse(change.Stamp).Clamp(now, options.MaxClockSkew);
-            var isNewer = entity.FieldClocks.Of(name) is not { } storedStamp || stamp > storedStamp;
-            if (isNewer && !Equals(definition.Fields[name].Get(entity), values[name]))
+            if (entity.FieldClocks.Of(name) is not { } storedStamp || stamp > storedStamp)
             {
-                changes.Add(name, new SyncWriteField(values[name], stamp));
+                newer.Add(name, new SyncWriteField(values[name], stamp));
             }
         }
 
-        return changes;
+        return newer;
     }
 
     private async Task<TEntity?> FindAsync(Guid id, CancellationToken cancellationToken) =>

@@ -26,15 +26,14 @@ public sealed class ProjectTeam(Project project, IReadOnlyCollection<ProjectMemb
     public bool IsLastManager(UserProfileId person) =>
         IsManager(person) && members.Count(m => m.Role == ProjectRole.Manager) == 1;
 
-    public Result Edit(UserProfileId actor, bool changesDetails, ProjectAccess access, ProjectState state)
+    public Result Edit(UserProfileId actor, bool changesDetails, ProjectAccess? access, ProjectState? state)
     {
-        var changesAccess = access != project.Access;
         if (!CanSee(actor))
         {
             return NotFound;
         }
 
-        if (!changesDetails && !changesAccess && state == project.State)
+        if (!changesDetails && access is null && state is null)
         {
             return Result.Success();
         }
@@ -44,12 +43,12 @@ public sealed class ProjectTeam(Project project, IReadOnlyCollection<ProjectMemb
             return ManagersOnly;
         }
 
-        if ((changesDetails || changesAccess) && project.State == ProjectState.Ended && state == ProjectState.Ended)
+        if ((changesDetails || access is not null) && project.State == ProjectState.Ended && state != ProjectState.Active)
         {
             return Ended;
         }
 
-        return changesAccess && access == ProjectAccess.Private && members.Count > 1
+        return access == ProjectAccess.Private && members.Count > 1
             ? Error.Conflict("Remove the other people before making the project private.")
             : Result.Success();
     }
