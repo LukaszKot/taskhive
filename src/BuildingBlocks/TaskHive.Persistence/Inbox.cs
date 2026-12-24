@@ -1,9 +1,11 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace TaskHive.Persistence;
 
-public sealed class Inbox<TContext>(IServiceScopeFactory scopes, TimeProvider timeProvider) : IInbox<TContext>
+public sealed class Inbox<TContext>(IServiceScopeFactory scopes, TimeProvider timeProvider, ILogger<Inbox<TContext>> logger)
+    : IInbox<TContext>
     where TContext : SpaceScopedDbContext
 {
     public async Task HandleOnceAsync(
@@ -25,6 +27,7 @@ public sealed class Inbox<TContext>(IServiceScopeFactory scopes, TimeProvider ti
                 var inbox = context.Set<InboxMessage>();
                 if (await inbox.AnyAsync(message => message.MessageId == messageId && message.Handler == handler, token))
                 {
+                    logger.LogInformation("Skipped message {MessageId}: {Handler} has already handled it.", messageId, handler);
                     return;
                 }
 
