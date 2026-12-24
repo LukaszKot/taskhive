@@ -28,7 +28,7 @@ internal sealed class SpaceMembershipFilter(ISender sender, SpaceContext spaceCo
             return;
         }
 
-        spaceContext.Enter(new SpaceId(spaceId));
+        spaceContext.Enter(new SpaceId(spaceId), new UserProfileId(space.Value.MemberId));
 
         await next();
     }

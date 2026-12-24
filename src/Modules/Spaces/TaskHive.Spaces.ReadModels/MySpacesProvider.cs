@@ -19,5 +19,6 @@ public sealed class MySpacesProvider(ISpacesReadContext db)
             Role = membership.Role,
             Emoji = space.Emoji,
             Colour = space.Colour,
+            MemberId = profile.Id,
         };
 }

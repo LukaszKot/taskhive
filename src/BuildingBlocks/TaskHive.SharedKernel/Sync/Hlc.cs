@@ -7,6 +7,8 @@ public readonly partial record struct Hlc(long Milliseconds, int Counter, string
 {
     public const string ServerNode = "server";
 
+    private const int MaxCounter = 99999;
+
     public static bool operator <(Hlc left, Hlc right) => left.CompareTo(right) < 0;
 
     public static bool operator >(Hlc left, Hlc right) => left.CompareTo(right) > 0;
@@ -34,7 +36,18 @@ public readonly partial record struct Hlc(long Milliseconds, int Counter, string
     public static Hlc Parse(string value) =>
         TryParse(value, out var stamp) ? stamp : throw new FormatException($"'{value}' is not an HLC stamp.");
 
-    public static Hlc Server(DateTimeOffset now, Hlc? after) => new(now.ToUnixTimeMilliseconds(), 0, ServerNode);
+    public static Hlc Server(DateTimeOffset now, Hlc? after)
+    {
+        var milliseconds = now.ToUnixTimeMilliseconds();
+        if (after is not { } previous || previous.Milliseconds < milliseconds)
+        {
+            return new Hlc(milliseconds, 0, ServerNode);
+        }
+
+        return previous.Counter < MaxCounter
+            ? new Hlc(previous.Milliseconds, previous.Counter + 1, ServerNode)
+            : new Hlc(previous.Milliseconds + 1, 0, ServerNode);
+    }
 
     public Hlc Clamp(DateTimeOffset now, TimeSpan maxSkew) =>
         Milliseconds > (now + maxSkew).ToUnixTimeMilliseconds()

@@ -44,14 +44,17 @@ public sealed class PullChangesHandler(IEnumerable<ISyncTable> tables, SyncOptio
         var page = changes.OrderBy(change => change.ChangeSeq).Take(options.PageSize).ToList();
 
         return new SyncPage(
-            page.Where(change => !change.IsDeleted)
+            page.Where(change => change.Kind == SyncChangeKind.Changed)
                 .GroupBy(change => change.Table)
                 .ToDictionary(group => group.Key, group => (IReadOnlyList<SyncRow>)[.. group.Select(change => change.Row)]),
-            page.Where(change => change.IsDeleted)
-                .GroupBy(change => change.Table)
-                .ToDictionary(group => group.Key, group => (IReadOnlyList<Guid>)[.. group.Select(change => change.Row.Id)]),
-            new Dictionary<string, IReadOnlyList<Guid>>(),
+            IdsOf(page, SyncChangeKind.Deleted),
+            IdsOf(page, SyncChangeKind.Removed),
             SyncCursor.Encode(page.Count > 0 ? page[^1].ChangeSeq : after),
             changes.Count > page.Count);
     }
+
+    private static Dictionary<string, IReadOnlyList<Guid>> IdsOf(IEnumerable<SyncChange> page, SyncChangeKind kind) =>
+        page.Where(change => change.Kind == kind)
+            .GroupBy(change => change.Table)
+            .ToDictionary(group => group.Key, group => (IReadOnlyList<Guid>)[.. group.Select(change => change.Row.Id)]);
 }

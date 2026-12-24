@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
+using TaskHive.SharedKernel;
 using TaskHive.SharedKernel.Sync;
 
 namespace TaskHive.Sync;
@@ -21,8 +22,7 @@ public static class SyncServiceCollectionExtensions
         where TContext : DbContext
         where TEntity : class, ISynced
         where TId : struct =>
-        services.AddScoped<ISyncTable>(provider =>
-            new SyncTable<TContext, TEntity, TId>(provider.GetRequiredService<TContext>(), definition));
+        services.AddSyncTable<TContext, TEntity, TId, SpaceWideRules<TEntity>>(definition);
 
     public static IServiceCollection AddSyncTable<TContext, TEntity, TId, TRules>(
         this IServiceCollection services,
@@ -31,5 +31,12 @@ public static class SyncServiceCollectionExtensions
         where TEntity : class, ISynced
         where TId : struct
         where TRules : class, ISyncRules<TEntity> =>
-        services.AddScoped<TRules>().AddSyncTable<TContext, TEntity, TId>(definition);
+        services
+            .AddScoped<TRules>()
+            .AddScoped<ISyncTable>(provider => new SyncTable<TContext, TEntity, TId>(
+                provider.GetRequiredService<TContext>(),
+                definition,
+                provider.GetRequiredService<TRules>(),
+                provider.GetRequiredService<SpaceContext>(),
+                provider.GetRequiredService<SyncOptions>()));
 }

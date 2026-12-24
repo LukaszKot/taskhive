@@ -29,6 +29,6 @@ public sealed class CreateSpaceHandler(ISpacesDbContext db, SpaceContext spaceCo
                 spaceContext.Enter(space.Id);
                 db.Spaces.Add(space);
             })
-            .OnSuccess(space => space.ToContract(SpaceRole.Owner));
+            .OnSuccess(space => space.ToContract(SpaceRole.Owner, owner.Id));
     }
 }
