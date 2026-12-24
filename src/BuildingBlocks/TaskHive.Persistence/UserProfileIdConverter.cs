@@ -1,8 +1,8 @@
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
-using TaskHive.Spaces.Domain.ValueObjects;
+using TaskHive.SharedKernel.ValueObjects;
 
-namespace TaskHive.Spaces.Infrastructure.Persistence;
+namespace TaskHive.Persistence;
 
-internal sealed class UserProfileIdConverter()
+public sealed class UserProfileIdConverter()
     : ValueConverter<UserProfileId, Guid>(id => id.Value, value => new UserProfileId(value));

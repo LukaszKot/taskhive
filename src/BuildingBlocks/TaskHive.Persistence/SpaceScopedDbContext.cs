@@ -40,6 +40,8 @@ public abstract class SpaceScopedDbContext(DbContextOptions options, SpaceContex
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         configurationBuilder.Properties<SpaceId>().HaveConversion<SpaceIdConverter>();
+        configurationBuilder.Properties<UserProfileId>().HaveConversion<UserProfileIdConverter>();
+        configurationBuilder.Properties<Colour>().HaveConversion<ColourConverter>();
         configurationBuilder.Properties<FieldClocks>().HaveConversion<FieldClocksConverter>();
     }
 

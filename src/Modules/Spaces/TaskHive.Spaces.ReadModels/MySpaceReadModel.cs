@@ -13,5 +13,5 @@ public sealed class MySpaceReadModel
 
     public required SpaceEmoji? Emoji { get; init; }
 
-    public required SpaceColour Colour { get; init; }
+    public required Colour Colour { get; init; }
 }

@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 
 using TaskHive.Persistence;
 using TaskHive.SharedKernel;
+using TaskHive.SharedKernel.ValueObjects;
 using TaskHive.Spaces.Application;
 using TaskHive.Spaces.Domain.Aggregates;
 using TaskHive.Spaces.Domain.Entities;
@@ -30,10 +31,8 @@ public sealed class SpacesDbContext(DbContextOptions<SpacesDbContext> options, S
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         base.ConfigureConventions(configurationBuilder);
-        configurationBuilder.Properties<UserProfileId>().HaveConversion<UserProfileIdConverter>();
         configurationBuilder.Properties<SpaceName>().HaveConversion<SpaceNameConverter>();
         configurationBuilder.Properties<SpaceEmoji>().HaveConversion<SpaceEmojiConverter>();
-        configurationBuilder.Properties<SpaceColour>().HaveConversion<SpaceColourConverter>();
         configurationBuilder.Properties<SpaceRole>().HaveConversion<SpaceRoleConverter>();
     }
 
@@ -53,7 +52,7 @@ public sealed class SpacesDbContext(DbContextOptions<SpacesDbContext> options, S
         {
             space.Property(s => s.Name).HasMaxLength(SpaceName.MaxLength);
             space.Property(s => s.Emoji).HasMaxLength(SpaceEmoji.MaxLength);
-            space.Property(s => s.Colour).HasMaxLength(SpaceColour.MaxLength);
+            space.Property(s => s.Colour).HasMaxLength(Colour.MaxLength);
             space.Property(s => s.MembershipVersion).IsConcurrencyToken();
             space.HasMany(s => s.Memberships).WithOne().HasForeignKey(m => m.SpaceId);
         });

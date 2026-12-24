@@ -1,4 +1,5 @@
 using TaskHive.SharedKernel.Results;
+using TaskHive.SharedKernel.ValueObjects;
 using TaskHive.Spaces.Domain.Aggregates;
 using TaskHive.Spaces.Domain.ValueObjects;
 
@@ -42,7 +43,7 @@ public class SpaceTests
         var space = Space.CreatePersonal(Owner, Now);
 
         Assert.Null(space.Emoji);
-        Assert.Equal(SpaceColour.Blue, space.Colour);
+        Assert.Equal(Colour.Blue, space.Colour);
     }
 
     [Fact]
@@ -52,7 +53,7 @@ public class SpaceTests
 
         Assert.Equal("Work", space.Name.Value);
         Assert.Equal("🐝", space.Emoji?.Value);
-        Assert.Equal(SpaceColour.Teal, space.Colour);
+        Assert.Equal(Colour.Teal, space.Colour);
         Assert.Equal(Now, space.CreatedAt);
         var membership = Assert.Single(space.Memberships);
         Assert.Equal(Owner.Id, membership.UserProfileId);
@@ -77,7 +78,7 @@ public class SpaceTests
         Assert.True(result.IsSuccess);
         Assert.Equal("Home", space.Name.Value);
         Assert.Null(space.Emoji);
-        Assert.Equal(SpaceColour.Pink, space.Colour);
+        Assert.Equal(Colour.Pink, space.Colour);
     }
 
     [Fact]
@@ -90,13 +91,13 @@ public class SpaceTests
         Assert.Equal(ErrorType.Validation, result.Error?.Type);
         Assert.Equal("Work", space.Name.Value);
         Assert.Equal("🐝", space.Emoji?.Value);
-        Assert.Equal(SpaceColour.Teal, space.Colour);
+        Assert.Equal(Colour.Teal, space.Colour);
     }
 
     [Fact]
     public void A_space_without_a_colour_is_blue()
     {
-        Assert.Equal(SpaceColour.Blue, Space.Create("Work", null, null, Owner, Now).Value.Colour);
+        Assert.Equal(Colour.Blue, Space.Create("Work", null, null, Owner, Now).Value.Colour);
     }
 
     [Fact]
