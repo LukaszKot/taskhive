@@ -30,8 +30,8 @@ public sealed class ProjectRules(IWorkDbContext db, ProjectTeams teams) : ISyncR
         }
 
         return write.IsDelete
-            ? team.Delete(write.Caller.MemberId)
-            : team.Edit(
+            ? team.CheckDelete(write.Caller.MemberId)
+            : team.CheckEdit(
                 write.Caller.MemberId,
                 write.Changes(SyncFields.Name, SyncFields.Purpose, SyncFields.Colour),
                 write.ValueAfter<ProjectAccess?>(SyncFields.Access, null),

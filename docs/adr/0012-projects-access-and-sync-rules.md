@@ -89,7 +89,7 @@ public interface ISyncRules<TEntity> where TEntity : class, ISynced
 
 ### Project permissions
 
-The rules live in a `ProjectTeam` in the Work domain: a project and its live members. Each method returns a `Result`.
+The rules live in a `ProjectTeam` in the Work domain: a project and its live members. Each `Check…` method returns a `Result` and changes nothing. `Depart` changes the team when someone leaves the space.
 
 | Action | Manager | Member | Guest | Space member not in the project |
 | --- | --- | --- | --- | --- |

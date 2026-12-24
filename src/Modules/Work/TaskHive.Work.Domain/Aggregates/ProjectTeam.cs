@@ -25,7 +25,7 @@ public sealed class ProjectTeam(Project project, IReadOnlyCollection<ProjectMemb
 
     public ProjectMember? MemberOf(UserProfileId person) => _members.SingleOrDefault(m => m.UserProfileId == person);
 
-    public Result Edit(UserProfileId actor, bool changesDetails, ProjectAccess? access, ProjectState? state)
+    public Result CheckEdit(UserProfileId actor, bool changesDetails, ProjectAccess? access, ProjectState? state)
     {
         if (!CanSee(actor))
         {
@@ -52,7 +52,7 @@ public sealed class ProjectTeam(Project project, IReadOnlyCollection<ProjectMemb
             : Result.Success();
     }
 
-    public Result Delete(UserProfileId actor)
+    public Result CheckDelete(UserProfileId actor)
     {
         if (!CanSee(actor))
         {
@@ -69,7 +69,7 @@ public sealed class ProjectTeam(Project project, IReadOnlyCollection<ProjectMemb
             : Error.Conflict("End the project before deleting it.");
     }
 
-    public Result Add(UserProfileId actor, UserProfileId person, ProjectRole role)
+    public Result CheckAdd(UserProfileId actor, UserProfileId person, ProjectRole role)
     {
         if (!CanSee(actor))
         {
@@ -97,7 +97,7 @@ public sealed class ProjectTeam(Project project, IReadOnlyCollection<ProjectMemb
             : Result.Success();
     }
 
-    public Result ChangeRole(UserProfileId actor, UserProfileId person, ProjectRole role)
+    public Result CheckRoleChange(UserProfileId actor, UserProfileId person, ProjectRole role)
     {
         if (!CanSee(actor))
         {
@@ -112,7 +112,7 @@ public sealed class ProjectTeam(Project project, IReadOnlyCollection<ProjectMemb
         return role != ProjectRole.Manager && IsLastManager(person) ? LastManager : Result.Success();
     }
 
-    public Result Remove(UserProfileId actor, UserProfileId person)
+    public Result CheckRemove(UserProfileId actor, UserProfileId person)
     {
         if (!CanSee(actor))
         {

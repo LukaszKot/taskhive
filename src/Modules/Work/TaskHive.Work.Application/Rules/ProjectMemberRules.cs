@@ -38,7 +38,7 @@ public sealed class ProjectMemberRules(IWorkDbContext db, ProjectTeams teams, IS
 
         if (write.IsDelete)
         {
-            return team.Remove(actor, member.UserProfileId);
+            return team.CheckRemove(actor, member.UserProfileId);
         }
 
         if (write.Changes(SyncFields.ProjectId, SyncFields.UserProfileId))
@@ -47,7 +47,7 @@ public sealed class ProjectMemberRules(IWorkDbContext db, ProjectTeams teams, IS
         }
 
         return write.Changes(SyncFields.Role)
-            ? team.ChangeRole(actor, member.UserProfileId, write.ValueAfter(SyncFields.Role, member.Role))
+            ? team.CheckRoleChange(actor, member.UserProfileId, write.ValueAfter(SyncFields.Role, member.Role))
             : Result.Success();
     }
 
@@ -72,7 +72,7 @@ public sealed class ProjectMemberRules(IWorkDbContext db, ProjectTeams teams, IS
         }
 
         var person = write.ValueAfter(SyncFields.UserProfileId, default(UserProfileId));
-        var result = team.Add(write.Caller.MemberId, person, write.ValueAfter<ProjectRole>(SyncFields.Role, null!));
+        var result = team.CheckAdd(write.Caller.MemberId, person, write.ValueAfter<ProjectRole>(SyncFields.Role, null!));
         if (!result.IsSuccess)
         {
             return result;
