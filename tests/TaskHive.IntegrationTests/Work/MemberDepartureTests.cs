@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 using TaskHive.Messaging;
 
@@ -25,8 +26,9 @@ public class MemberDepartureTests(ApiFixture fixture) : ProjectTestsBase(fixture
         var start = await PullAsync(owner, spaceId);
 
         (await leaver.DeleteAsync($"/api/v1/spaces/{spaceId}/members/me", Token)).EnsureSuccessStatusCode();
-        await DispatchAsync("MemberLeftSpace", spaceId);
+        var logs = await DispatchAsync("MemberLeftSpace", spaceId);
 
+        Assert.Empty(logs);
         var changed = await PullAsync(owner, spaceId, start.Cursor);
         Assert.Contains(membership, changed.Deleted("projectMembers"));
         Assert.Contains(preference, changed.Deleted("projectPreferences"));
@@ -55,9 +57,13 @@ public class MemberDepartureTests(ApiFixture fixture) : ProjectTestsBase(fixture
         (await owner.DeleteAsync($"/api/v1/spaces/{spaceId}/members/{removedId}", Token)).EnsureSuccessStatusCode();
         await DispatchAsync("MemberRemovedFromSpace", spaceId);
         var handled = await PullAsync(colleague, spaceId);
-        await DispatchAsync("MemberRemovedFromSpace", spaceId);
-        await DispatchAsync("MemberRemovedFromSpace", spaceId, Guid.NewGuid().ToString());
+        var redelivered = await DispatchAsync("MemberRemovedFromSpace", spaceId);
+        var repeated = await DispatchAsync("MemberRemovedFromSpace", spaceId, Guid.NewGuid().ToString());
 
+        Assert.EndsWith("MemberDepartureHandler has already handled it.", Assert.Single(redelivered));
+        Assert.Equal(
+            $"Ignored the departure of member {removedId}: they have nothing in the projects of space {spaceId}.",
+            Assert.Single(repeated));
         Assert.Equal(colleagueId, Assert.Single(handled.Rows("projectMembers")).Fields["userProfileId"].GetGuid());
         Assert.Equal(project, Assert.Single((await PullAsync(owner, spaceId)).Removed("projects")));
         Assert.Equal(handled.Cursor, (await PullAsync(colleague, spaceId, handled.Cursor)).Cursor);
@@ -81,22 +87,52 @@ public class MemberDepartureTests(ApiFixture fixture) : ProjectTestsBase(fixture
     public async Task A_departure_from_a_space_deleted_since_is_ignored()
     {
         var (owner, spaceId) = await OnboardedUserAsync();
-        var (leaver, _) = await MemberOfAsync(spaceId, "Member");
+        var (leaver, leaverId) = await MemberOfAsync(spaceId, "Member");
         await CreateProjectAsync(leaver, spaceId);
         (await leaver.DeleteAsync($"/api/v1/spaces/{spaceId}/members/me", Token)).EnsureSuccessStatusCode();
         (await owner.DeleteAsync($"/api/v1/spaces/{spaceId}", Token)).EnsureSuccessStatusCode();
 
-        await DispatchAsync("MemberLeftSpace", spaceId);
+        var logs = await DispatchAsync("MemberLeftSpace", spaceId);
 
         Assert.Equal(0, await RowsOfSpaceAsync(spaceId));
+        Assert.Equal($"Ignored the departure of member {leaverId}: space {spaceId} no longer exists.", Assert.Single(logs));
     }
 
-    private async Task DispatchAsync(string type, Guid spaceId, string? messageId = null)
+    [Fact]
+    public async Task A_departure_of_someone_who_has_rejoined_since_is_ignored()
+    {
+        var (_, spaceId) = await OnboardedUserAsync();
+        var (leaver, leaverId) = await MemberOfAsync(spaceId, "Member");
+        var project = await CreateProjectAsync(leaver, spaceId, "Private");
+        (await leaver.DeleteAsync($"/api/v1/spaces/{spaceId}/members/me", Token)).EnsureSuccessStatusCode();
+        await RejoinAsync(spaceId, leaverId);
+
+        var logs = await DispatchAsync("MemberLeftSpace", spaceId);
+
+        Assert.Equal(project, Assert.Single((await PullAsync(leaver, spaceId)).Rows("projects")).Id);
+        Assert.Equal($"Ignored the departure of member {leaverId}: they are a member of space {spaceId} again.", Assert.Single(logs));
+    }
+
+    private async Task RejoinAsync(Guid spaceId, Guid memberId)
+    {
+        await using var connection = new SqlConnection(Fixture.DatabaseConnectionString);
+        await connection.OpenAsync(Token);
+        await using var command = new SqlCommand(
+            "INSERT INTO spaces.Memberships (SpaceId, UserProfileId, Role, JoinedAt) VALUES (@spaceId, @memberId, 'Member', SYSDATETIMEOFFSET());",
+            connection);
+        command.Parameters.AddWithValue("@spaceId", spaceId);
+        command.Parameters.AddWithValue("@memberId", memberId);
+        await command.ExecuteNonQueryAsync(Token);
+    }
+
+    private async Task<IReadOnlyCollection<string>> DispatchAsync(string type, Guid spaceId, string? messageId = null)
     {
         var message = await OutboxMessageAsync(type, spaceId);
         Assert.NotNull(message);
-        await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
-            builder.UseSetting("ConnectionStrings:TaskHive", Fixture.DatabaseConnectionString));
+        using var logs = new LogCollector();
+        await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder
+            .UseSetting("ConnectionStrings:TaskHive", Fixture.DatabaseConnectionString)
+            .ConfigureLogging(logging => logging.AddProvider(logs)));
 
         var result = await factory.Services.GetRequiredService<IntegrationEventDispatcher>().DispatchAsync(
             type,
@@ -105,6 +141,8 @@ public class MemberDepartureTests(ApiFixture fixture) : ProjectTestsBase(fixture
             Token);
 
         Assert.Equal(DispatchResult.Handled, result);
+
+        return logs.Messages;
     }
 
     private async Task<(Guid Id, string Payload)?> OutboxMessageAsync(string type, Guid spaceId)
