@@ -37,9 +37,9 @@ Projects live in a new **Work** module (ADR-0001), with schema `work`. Three ent
 
 | Table (wire name) | Synced fields | Notes |
 | --- | --- | --- |
-| `Projects` (`projects`) | `name`, `purpose`, `colour`, `access`, `state` | `Revision` is server-only (see Touches) |
+| `Projects` (`projects`) | `name`, `purpose`, `colour`, `access`, `state` | `Revision`, on all three tables, is server-only (see Removals and touches) |
 | `ProjectMembers` (`projectMembers`) | `projectId`, `userProfileId`, `role` | Unique `(ProjectId, UserProfileId)` among live rows |
-| `ProjectPreferences` (`projectPreferences`) | `projectId`, `userProfileId`, `favourite`, `following` | One per person and project, seen only by its owner |
+| `ProjectPreferences` (`projectPreferences`) | `projectId`, `userProfileId`, `favourite`, `following` | One per person and project, seen only by its owner, and only while they can see the project |
 
 Field values:
 
@@ -78,7 +78,8 @@ public interface ISyncRules<TEntity> where TEntity : class, ISynced
 
 - **`CheckAsync`** runs before a mutation is applied.
   - It returns null when the mutation is allowed, or else a reason. The reason goes back to the client as a rejection, and the client drops the mutation from its outbox.
-  - Rules judge only the fields a mutation actually changes. So a write that changes nothing, such as a replay, is always allowed and push stays idempotent.
+  - Visibility comes first. A mutation on a row the caller can't see is rejected, whatever it carries. Every space member learns hidden rows' IDs from removals, so accepting a write that happens to match the stored values would let someone test guesses.
+  - On a visible row, rules judge only the fields a mutation actually changes: a newer stamp and a different value. So a write that changes nothing, such as a replay, is allowed and push stays idempotent.
   - A mutation on a tombstone is accepted without calling the rules, as before.
 - **`AppliedAsync`** runs after the merge with the fields that were applied. It makes the server-side changes described below, in the same save.
 - **`VisibleTo`** decides which rows a caller pulls.
@@ -110,7 +111,7 @@ Further rules:
   - Nobody can be added to one.
   - Switching a project to `Private` is rejected while it has other members. Members are never removed automatically.
 - **Last Manager:** can't leave, and can't be demoted.
-- **Ended projects:** they reject joins, additions and edits to name, purpose, colour and access. Only restoring and deleting are allowed.
+- **Ended projects:** they reject joins, additions and edits to name, purpose, colour and access. Leaving, removing someone, changing a role and setting preferences still work, so nobody is stuck in an ended project. An edit in the same mutation as the restore is allowed.
 - **Hidden projects:** a mutation on a project the caller can't see is rejected with "The project was not found.", so the reason doesn't reveal that it exists.
 
 ### Server-side changes and the server clock
@@ -128,13 +129,15 @@ Pull applies each table's `VisibleTo` in SQL:
 - Live rows the caller can't see come as IDs under a new **`removals`** key, grouped by table. The client drops them, together with anything under a removed project.
 - Tombstones go to everyone, as IDs, as before.
 
-A row reaches a caller only when its `ChangeSeq` moves past the caller's cursor. So any change to who can see a project **touches** the project row and all its live member rows: it increments their server-only `Revision`, which gives them a new `ChangeSeq`. The changes that do this are:
+A row reaches a caller only when its `ChangeSeq` moves past the caller's cursor. So any change to who can see a project **touches** the project row and all its live member and preference rows: it increments their server-only `Revision`, which gives them a new `ChangeSeq`. The changes that do this are:
 
 - an access change;
 - a membership being added or removed;
 - handling a departure.
 
-A caller who loses access then pulls removals. A caller who gains access pulls rows they had skipped earlier.
+A caller who loses access then pulls removals. A caller who gains access pulls rows they had skipped or dropped earlier, their own favourite included.
+
+A role change doesn't change who can see the project, so it touches only the project row.
 
 The touches are tracked changes in the same save, not `ExecuteUpdate`. A separate update could commit before the change it marks and be skipped for good.
 
@@ -147,7 +150,7 @@ There is **no transaction across modules**; ADR-0007 stands. This replaces ADR-0
 - **Spaces publishes** `MemberLeftSpace` and `MemberRemovedFromSpace` (space ID and user profile ID) through the outbox of PA-257. The outbox message is written in the same Spaces transaction as the membership change. `MemberLeftSpace` is the event ADR-0010 already plans; PA-116 adds whichever of the two isn't published yet. When the last member leaves, the space is deleted through `ISpaceDataEraser` instead, and no departure is handled.
 - **Work consumes** both events, through Spaces.Contracts:
   - It tombstones the person's project memberships and preferences. Their projects are kept.
-  - Where they were the last Manager, the space owner becomes Manager. This includes their private projects, which stay private to the new Manager. The owner is read from Spaces when the event is handled, so an owner who left has already been replaced by the one they named.
+  - Where they were the last Manager, the space owner becomes Manager. If the owner is already in the project with another role, that row is promoted. This includes their private projects, which stay private to the new Manager. The owner is read from Spaces when the event is handled, so an owner who left has already been replaced by the one they named.
   - Everything is server-stamped and touched, so other members pull the change.
   - Handling is idempotent: a duplicate finds no live rows of that person and the owner already a Manager, and changes nothing.
 - **Until the event is handled**, the departed person still has project rows. They can't use them: every sync call goes through `SpaceMembershipFilter`, which answers 404 to anyone outside the space. A Manager adding someone at the moment they leave is cleaned up the same way, because the event is handled after both commit.
