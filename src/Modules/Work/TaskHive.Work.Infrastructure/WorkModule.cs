@@ -7,6 +7,7 @@ using TaskHive.Persistence;
 using TaskHive.SharedKernel;
 using TaskHive.Sync;
 using TaskHive.Work.Application;
+using TaskHive.Work.Application.Rules;
 using TaskHive.Work.Domain.Aggregates;
 using TaskHive.Work.Domain.Entities;
 using TaskHive.Work.Domain.ValueObjects;
@@ -21,9 +22,11 @@ public static class WorkModule
             .AddScoped<IWorkDbContext>(provider => provider.GetRequiredService<WorkDbContext>())
             .AddScoped<IUnitOfWork>(provider => provider.GetRequiredService<WorkDbContext>())
             .AddScoped<IOutboxStore, OutboxStore<WorkDbContext>>()
-            .AddSyncTable<WorkDbContext, Project, ProjectId>(ProjectSyncTables.Projects)
-            .AddSyncTable<WorkDbContext, ProjectMember, ProjectMemberId>(ProjectSyncTables.ProjectMembers)
-            .AddSyncTable<WorkDbContext, ProjectPreference, ProjectPreferenceId>(ProjectSyncTables.ProjectPreferences)
+            .AddScoped<ISpaceDataEraser, WorkDataEraser>()
+            .AddScoped<ProjectTeams>()
+            .AddSyncTable<WorkDbContext, Project, ProjectId, ProjectRules>(ProjectSyncTables.Projects)
+            .AddSyncTable<WorkDbContext, ProjectMember, ProjectMemberId, ProjectMemberRules>(ProjectSyncTables.ProjectMembers)
+            .AddSyncTable<WorkDbContext, ProjectPreference, ProjectPreferenceId, ProjectPreferenceRules>(ProjectSyncTables.ProjectPreferences)
             .AddDbContext<WorkDbContext>(options => options.UseSqlServer(
                 configuration.GetConnectionString("TaskHive"),
                 sql => sql

@@ -6,7 +6,7 @@ namespace TaskHive.IntegrationTests.Work;
 
 public abstract class ProjectTestsBase(ApiFixture fixture) : SpaceTestsBase(fixture)
 {
-    private long _clock = DateTimeOffset.UtcNow.AddMinutes(-10).ToUnixTimeMilliseconds();
+    private long _clock = DateTimeOffset.UtcNow.AddMinutes(1).ToUnixTimeMilliseconds();
 
     protected static object Delete(string table, Guid id) =>
         new { mutationId = Guid.NewGuid(), table, id, delete = "001797238800000:00000:web" };
