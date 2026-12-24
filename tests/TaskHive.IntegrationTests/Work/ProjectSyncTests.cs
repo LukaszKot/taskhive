@@ -58,6 +58,21 @@ public class ProjectSyncTests(ApiFixture fixture) : ProjectTestsBase(fixture), I
     }
 
     [Fact]
+    public async Task Repeating_a_value_without_the_right_to_change_it_does_not_block_a_managers_edit()
+    {
+        var (owner, spaceId) = await OnboardedUserAsync();
+        var (outsider, _) = await MemberOfAsync(spaceId, "Member");
+        var project = await CreateProjectAsync(owner, spaceId);
+        var managersEdit = Edit("projects", project, new { name = "Allotment", access = "Limited", state = "Ended" });
+
+        await AcceptedAsync(outsider, spaceId, Edit("projects", project, new { name = "Garden", access = "Open", state = "Active" }));
+        await AcceptedAsync(owner, spaceId, managersEdit);
+
+        var row = Assert.Single((await PullAsync(owner, spaceId)).Rows("projects"));
+        Assert.Equal(["Allotment", "Limited", "Ended"], new[] { "name", "access", "state" }.Select(row.Text));
+    }
+
+    [Fact]
     public async Task Anyone_in_the_space_joins_leaves_and_rejoins_an_open_project_in_one_push()
     {
         var (owner, spaceId) = await OnboardedUserAsync();

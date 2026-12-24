@@ -285,6 +285,7 @@ public class SyncEngineTests(SyncDatabaseFixture fixture) : IClassFixture<SyncDa
         Assert.Equal(
             [SyncMutationResult.Accepted, SyncMutationResult.Accepted, SyncMutationResult.Rejected],
             result.Results.Select(r => r.Status));
+        Assert.Equal(At0901, Assert.Single((await PullAllAsync(_space, other)).Changes["cards"]).Clocks["title"]);
     }
 
     [Fact]
