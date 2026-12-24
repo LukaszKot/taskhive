@@ -3,10 +3,13 @@ using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
+using TaskHive.Messaging;
 using TaskHive.Persistence;
 using TaskHive.SharedKernel;
+using TaskHive.Spaces.Contracts;
 using TaskHive.Sync;
 using TaskHive.Work.Application;
+using TaskHive.Work.Application.Events;
 using TaskHive.Work.Application.Rules;
 using TaskHive.Work.Domain.Aggregates;
 using TaskHive.Work.Domain.Entities;
@@ -27,6 +30,8 @@ public static class WorkModule
             .AddSyncTable<WorkDbContext, Project, ProjectId, ProjectRules>(ProjectSyncTables.Projects)
             .AddSyncTable<WorkDbContext, ProjectMember, ProjectMemberId, ProjectMemberRules>(ProjectSyncTables.ProjectMembers)
             .AddSyncTable<WorkDbContext, ProjectPreference, ProjectPreferenceId, ProjectPreferenceRules>(ProjectSyncTables.ProjectPreferences)
+            .AddIntegrationEventHandler<MemberLeftSpace, MemberDepartureHandler, WorkDbContext>()
+            .AddIntegrationEventHandler<MemberRemovedFromSpace, MemberDepartureHandler, WorkDbContext>()
             .AddDbContext<WorkDbContext>(options => options.UseSqlServer(
                 configuration.GetConnectionString("TaskHive"),
                 sql => sql

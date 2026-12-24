@@ -71,16 +71,17 @@ A sync table can be registered with rules:
 public interface ISyncRules<TEntity> where TEntity : class, ISynced
 {
     Expression<Func<TEntity, bool>> VisibleTo(SyncCaller caller);
-    Task<string?> CheckAsync(SyncWrite<TEntity> write, CancellationToken cancellationToken);
-    Task AppliedAsync(SyncApplied<TEntity> applied, CancellationToken cancellationToken);
+    Task<Result> CheckAsync(SyncWrite<TEntity> write, CancellationToken cancellationToken);
+    Task AppliedAsync(SyncWrite<TEntity> write, CancellationToken cancellationToken);
 }
 ```
 
 - **`CheckAsync`** runs before a mutation is applied.
-  - It returns null when the mutation is allowed, or else a reason. The reason goes back to the client as a rejection, and the client drops the mutation from its outbox.
+  - It returns a `Result`. The error's description goes back to the client as a rejection, and the client drops the mutation from its outbox.
   - Visibility comes first. A mutation on a row the caller can't see is rejected, whatever it carries. Every space member learns hidden rows' IDs from removals, so accepting a write that happens to match the stored values would let someone test guesses.
   - On a visible row, rules judge only the fields a mutation actually changes: a newer stamp and a different value. So a write that changes nothing, such as a replay, is allowed and push stays idempotent.
   - A mutation on a tombstone is accepted without calling the rules, as before.
+  - A mutation that creates and deletes an unknown row at once is accepted and stores nothing.
 - **`AppliedAsync`** runs after the merge with the fields that were applied. It makes the server-side changes described below, in the same save.
 - **`VisibleTo`** decides which rows a caller pulls.
 - **Default:** tables registered without rules use `SpaceWideRules`, where everyone in the space sees and writes everything. The engine's test tables keep working unchanged.
@@ -152,7 +153,8 @@ There is **no transaction across modules**; ADR-0007 stands. This replaces ADR-0
   - It tombstones the person's project memberships and preferences. Their projects are kept.
   - Where they were the last Manager, the space owner becomes Manager. If the owner is already in the project with another role, that row is promoted. This includes their private projects, which stay private to the new Manager. The owner is read from Spaces when the event is handled, so an owner who left has already been replaced by the one they named.
   - Everything is server-stamped and touched, so other members pull the change.
-  - Handling is idempotent: a duplicate finds no live rows of that person and the owner already a Manager, and changes nothing.
+  - Handling is idempotent: the inbox (ADR-0013) skips a duplicate, and a second run would find no live rows of that person.
+  - It does nothing if the space is gone, or if the person is a member of the space again by the time the event is handled.
 - **Until the event is handled**, the departed person still has project rows. They can't use them: every sync call goes through `SpaceMembershipFilter`, which answers 404 to anyone outside the space. A Manager adding someone at the moment they leave is cleaned up the same way, because the event is handled after both commit.
 - PA-116 is therefore blocked by PA-257.
 

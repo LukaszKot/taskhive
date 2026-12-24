@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 
 using TaskHive.SharedKernel;
+using TaskHive.SharedKernel.Messaging;
 using TaskHive.Spaces.Domain.Aggregates;
 using TaskHive.Spaces.Domain.Entities;
 
@@ -13,4 +14,6 @@ public interface ISpacesDbContext : IUnitOfWork
     DbSet<Space> Spaces { get; }
 
     DbSet<SpaceMembership> Memberships { get; }
+
+    DbSet<OutboxMessage> OutboxMessages { get; }
 }
