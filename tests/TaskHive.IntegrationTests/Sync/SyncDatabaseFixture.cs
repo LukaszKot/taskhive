@@ -2,7 +2,9 @@ using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
+using TaskHive.Persistence;
 using TaskHive.SharedKernel;
+using TaskHive.SharedKernel.Domain;
 using TaskHive.SharedKernel.ValueObjects;
 using TaskHive.Sync;
 
@@ -42,7 +44,10 @@ public sealed class SyncDatabaseFixture : IAsyncLifetime
         Services = new ServiceCollection()
             .AddSingleton<TimeProvider>(Clock)
             .AddScoped<SpaceContext>()
-            .AddDbContext<SyncTestDbContext>(options => options.UseSqlServer(ConnectionString))
+            .AddSingleton<IDomainEventProcessor<TestOrder>, TestOrderEventProcessor>()
+            .AddDbContext<SyncTestDbContext>((provider, options) => options
+                .UseSqlServer(ConnectionString)
+                .UseDomainEventProcessor<TestOrder>(provider))
             .AddSync(options => options.PageSize = PageSize)
             .AddSyncTable<SyncTestDbContext, TestNote, TestNoteId>(TestNote.Sync)
             .AddSyncTable<SyncTestDbContext, TestTag, TestTagId>(TestTag.Sync)

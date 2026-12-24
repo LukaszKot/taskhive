@@ -1,6 +1,7 @@
 using TaskHive.SharedKernel.Results;
 using TaskHive.SharedKernel.ValueObjects;
 using TaskHive.Spaces.Domain.Aggregates;
+using TaskHive.Spaces.Domain.Events;
 using TaskHive.Spaces.Domain.ValueObjects;
 
 namespace TaskHive.Spaces.UnitTests;
@@ -387,6 +388,38 @@ public class SpaceTests
 
         Assert.Equal(ErrorType.Validation, result.Error?.Type);
         Assert.Equal(SpaceRole.Owner, RoleOf(space, Owner.Id));
+    }
+
+    [Fact]
+    public void Leaving_raises_an_event()
+    {
+        var space = SpaceWith(SpaceRole.Admin, SpaceRole.Member);
+
+        space.Leave(Actor);
+
+        Assert.Equal([new MemberLeft(space.Id, Actor)], space.DomainEvents);
+    }
+
+    [Fact]
+    public void Removing_a_member_raises_an_event_about_the_removed_member()
+    {
+        var space = SpaceWith(SpaceRole.Admin, SpaceRole.Member);
+
+        space.RemoveMember(Actor, Target);
+
+        Assert.Equal([new MemberRemoved(space.Id, Target)], space.DomainEvents);
+    }
+
+    [Fact]
+    public void A_refused_departure_raises_nothing()
+    {
+        var space = SpaceWith(SpaceRole.Member, SpaceRole.Admin);
+
+        space.RemoveMember(Actor, Target);
+        space.Leave(Stranger);
+        space.Leave(Owner.Id, Stranger);
+
+        Assert.Empty(space.DomainEvents);
     }
 
     [Fact]

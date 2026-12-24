@@ -1,3 +1,4 @@
+using TaskHive.SharedKernel.Domain;
 using TaskHive.SharedKernel.Results;
 using TaskHive.SharedKernel.ValueObjects;
 using TaskHive.Spaces.Domain.Entities;
@@ -5,7 +6,7 @@ using TaskHive.Spaces.Domain.ValueObjects;
 
 namespace TaskHive.Spaces.Domain.Aggregates;
 
-public sealed class Space
+public sealed class Space : AggregateRoot
 {
     public const string PersonalName = "Personal";
 

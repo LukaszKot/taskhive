@@ -4,6 +4,8 @@ using Microsoft.EntityFrameworkCore;
 
 using TaskHive.Persistence;
 using TaskHive.SharedKernel;
+using TaskHive.SharedKernel.Domain;
+using TaskHive.SharedKernel.Messaging;
 using TaskHive.SharedKernel.Results;
 using TaskHive.SharedKernel.Sync;
 using TaskHive.SharedKernel.ValueObjects;
@@ -19,6 +21,8 @@ public sealed class SyncTestDbContext(DbContextOptions<SyncTestDbContext> option
     public DbSet<TestTag> Tags => Set<TestTag>();
 
     public DbSet<TestCard> Cards => Set<TestCard>();
+
+    public DbSet<TestOrder> Orders => Set<TestOrder>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -123,4 +127,38 @@ public sealed class TestCardRules(SyncTestDbContext context) : ISyncRules<TestCa
 
         return Task.CompletedTask;
     }
+}
+
+public sealed class TestOrder(Guid id) : AggregateRoot
+{
+    public Guid Id { get; private set; } = id;
+
+    public int Shipments { get; private set; }
+
+    public void Ship()
+    {
+        Shipments++;
+        Raise(new TestOrderShipped(Id));
+    }
+
+    public void Recount()
+    {
+        Shipments = 0;
+        Raise(new TestOrderRecounted(Id));
+    }
+}
+
+public sealed record TestOrderShipped(Guid OrderId) : IDomainEvent;
+
+public sealed record TestOrderRecounted(Guid OrderId) : IDomainEvent;
+
+public sealed record TestOrderSent(Guid OrderId) : IIntegrationEvent;
+
+public sealed class TestOrderEventProcessor : IDomainEventProcessor<TestOrder>
+{
+    public IEnumerable<IIntegrationEvent> Process(IDomainEvent domainEvent) => domainEvent switch
+    {
+        TestOrderShipped shipped => [new TestOrderSent(shipped.OrderId)],
+        _ => [],
+    };
 }
