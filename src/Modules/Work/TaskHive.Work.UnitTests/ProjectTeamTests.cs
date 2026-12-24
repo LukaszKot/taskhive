@@ -10,6 +10,8 @@ public class ProjectTeamTests
 {
     private const string Outsider = "Outsider";
 
+    private static readonly DateTimeOffset Now = new(2026, 12, 24, 9, 0, 0, TimeSpan.Zero);
+
     private readonly UserProfileId _manager = NewPerson();
 
     private readonly UserProfileId _member = NewPerson();
@@ -160,6 +162,50 @@ public class ProjectTeamTests
         Assert.True(withTwo.ChangeRole(_manager, _manager, ProjectRole.Member).IsSuccess);
         Assert.True(withTwo.Remove(second.UserProfileId, _manager).IsSuccess);
         Assert.True(withTwo.Remove(_manager, _manager).IsSuccess);
+    }
+
+    [Fact]
+    public void The_space_owner_joins_as_manager_when_the_last_manager_departs()
+    {
+        var team = Team("Private");
+        var departing = team.MemberOf(_manager)!;
+
+        var added = team.Depart(_manager, _outsider, Now);
+
+        Assert.NotNull(added);
+        Assert.Equal(team.Project.Id, added.ProjectId);
+        Assert.Equal(_outsider, added.UserProfileId);
+        Assert.Equal(ProjectRole.Manager, added.Role);
+        Assert.Same(added, team.MemberOf(_outsider));
+        Assert.True(departing.IsDeleted);
+        Assert.Equal(Now, departing.DeletedAt);
+        Assert.Null(team.MemberOf(_manager));
+    }
+
+    [Fact]
+    public void A_space_owner_already_in_the_project_is_promoted_when_the_last_manager_departs()
+    {
+        var team = Team("Limited");
+
+        var added = team.Depart(_manager, _guest, Now);
+
+        Assert.Null(added);
+        Assert.Equal(ProjectRole.Manager, team.MemberOf(_guest)?.Role);
+        Assert.Null(team.MemberOf(_manager));
+    }
+
+    [Fact]
+    public void Nobody_takes_over_when_a_manager_remains()
+    {
+        var team = Team("Limited");
+        var departing = team.MemberOf(_member)!;
+
+        var added = team.Depart(_member, _guest, Now);
+
+        Assert.Null(added);
+        Assert.Equal(ProjectRole.Guest, team.MemberOf(_guest)?.Role);
+        Assert.True(departing.IsDeleted);
+        Assert.Null(team.MemberOf(_member));
     }
 
     private static UserProfileId NewPerson() => new(Guid.NewGuid());

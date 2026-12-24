@@ -128,5 +128,7 @@ public sealed class ProjectTeam(Project project, IReadOnlyCollection<ProjectMemb
         return IsLastManager(person) ? LastManager : Result.Success();
     }
 
+    public ProjectMember? Depart(UserProfileId person, UserProfileId spaceOwner, DateTimeOffset now) => null;
+
     private bool IsManager(UserProfileId person) => MemberOf(person)?.Role == ProjectRole.Manager;
 }
