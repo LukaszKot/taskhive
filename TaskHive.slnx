@@ -1,6 +1,8 @@
 <Solution>
   <Folder Name="/src/" />
   <Folder Name="/src/BuildingBlocks/">
+    <Project Path="src/BuildingBlocks/TaskHive.Messaging/TaskHive.Messaging.csproj" />
+    <Project Path="src/BuildingBlocks/TaskHive.Messaging.UnitTests/TaskHive.Messaging.UnitTests.csproj" />
     <Project Path="src/BuildingBlocks/TaskHive.Persistence/TaskHive.Persistence.csproj" />
     <Project Path="src/BuildingBlocks/TaskHive.SharedKernel/TaskHive.SharedKernel.csproj" />
     <Project Path="src/BuildingBlocks/TaskHive.SharedKernel.UnitTests/TaskHive.SharedKernel.UnitTests.csproj" />

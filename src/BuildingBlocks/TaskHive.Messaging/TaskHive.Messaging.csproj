@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <PackageReference Include="Azure.Identity" />
+    <PackageReference Include="Azure.Messaging.ServiceBus" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../TaskHive.Persistence/TaskHive.Persistence.csproj" />
+    <ProjectReference Include="../TaskHive.SharedKernel/TaskHive.SharedKernel.csproj" />
+  </ItemGroup>
+
+</Project>

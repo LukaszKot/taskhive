@@ -59,10 +59,19 @@ resource "azurerm_container_app" "api" {
     # and tokens.
     max_replicas = 1
 
-    # PA-256 adds the Service Bus queue rule.
     http_scale_rule {
       name                = "http"
       concurrent_requests = "10"
+    }
+
+    custom_scale_rule {
+      name             = "service-bus"
+      custom_rule_type = "azure-servicebus"
+      identity_id      = azurerm_user_assigned_identity.api.id
+      metadata = {
+        namespace = azurerm_servicebus_namespace.app.name
+        queueName = azurerm_servicebus_queue.background_work.name
+      }
     }
 
     container {
@@ -90,8 +99,28 @@ resource "azurerm_container_app" "api" {
         name  = "Cors__AllowedOrigins__0"
         value = local.web_origin
       }
+
+      env {
+        name  = "ServiceBus__FullyQualifiedNamespace"
+        value = "${azurerm_servicebus_namespace.app.name}.servicebus.windows.net"
+      }
+
+      env {
+        name  = "ServiceBus__QueueName"
+        value = azurerm_servicebus_queue.background_work.name
+      }
+
+      env {
+        name  = "AZURE_CLIENT_ID"
+        value = azurerm_user_assigned_identity.api.client_id
+      }
     }
   }
+
+  depends_on = [
+    azurerm_role_assignment.api_service_bus_sender,
+    azurerm_role_assignment.api_service_bus_receiver,
+  ]
 
   lifecycle {
     ignore_changes = [template[0].container[0].image]

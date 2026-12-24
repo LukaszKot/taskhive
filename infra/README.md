@@ -48,6 +48,8 @@ The state key is `main.tfstate`, set in the workflow.
 | `api_scope` | The scope the clients request, `api://<api client ID>/access_as_user`. |
 | `web_client_id` | Client ID of `taskhive-web`. |
 | `ios_client_id` | Client ID of `taskhive-ios`, for PA-155. |
+| `service_bus_namespace` | The Service Bus namespace's name, `sbns-taskhive`. |
+| `service_bus_queue` | The background-work queue's name, `background-work`. |
 
 `api_fqdn`, `web_default_hostname` and the External ID outputs are visible in the merge-to-main run's `Terraform apply` step log. Sensitive outputs aren't, because the logs are public. To read an identity's client ID, use the portal or:
 
@@ -91,12 +93,22 @@ For local sign-in, put the same values in `web/.env.local` as `VITE_AUTH_CLIENT_
 `container_apps.tf` puts the API container app `ca-taskhive-api` into platform's shared environment, in West Europe. It runs under the user-assigned identity `id-taskhive-api`, which lives in `rg-taskhive`'s region. There's no Jobs app (ADR-0001).
 
 - External ingress on port 8080, HTTPS only.
-- It scales from 0 to 1 replicas on HTTP traffic. PA-256 adds a Service Bus queue rule.
+- It scales from 0 to 1 replicas on HTTP traffic or on messages in the Service Bus queue (see [Service Bus](#service-bus)).
 - `max_replicas` stays at 1 until PA-105 persists the ASP.NET Core Data Protection keys. Until then each replica has its own keys in memory, so a second replica couldn't read what the first one protected.
 
 The app's `ConnectionStrings__TaskHive` points at TaskHive's database on platform's shared SQL server (platform ADR-0005). It uses `Authentication=Active Directory Managed Identity` with `id-taskhive-api`'s client ID, so there's no password. That identity can read and write data only.
 
 It validates access tokens from the External ID tenant (ADR-0006). `Authentication__Authority` and `Authentication__Audience` (`taskhive-api`'s client ID) are set from `identity.tf`, and `Cors__AllowedOrigins__0` allows the Static Web App's production origin.
+
+`ServiceBus__FullyQualifiedNamespace` and `ServiceBus__QueueName` point the API at the background-work queue. `AZURE_CLIENT_ID` is `id-taskhive-api`'s client ID, which the API's Service Bus client authenticates with (ADR-0013).
+
+## Service Bus
+
+`service_bus.tf` creates the namespace `sbns-taskhive` and the queue `background-work` for the API's background work (ADR-0001). The namespace is in West Europe, next to the app.
+
+- **Basic tier.** It has queues and scheduled messages, which is all the outbox needs, and no base charge: it's billed per operation. Topics, sessions, transactions and duplicate detection aren't available, and aren't needed: consumers tolerate duplicates (PA-257).
+- **No keys.** SAS authentication is off, so there are no connection strings. `id-taskhive-api` has Azure Service Bus Data Sender and Data Receiver on the queue only.
+- **Scale rule.** `ca-taskhive-api` has a KEDA `azure-servicebus` rule on the queue, alongside the HTTP rule, authenticated as `id-taskhive-api`. KEDA polls every 30 seconds, so any active message wakes the app from 0 within about that time. A scheduled message only counts once its time comes and it becomes active. The app's revision depends on the role assignments, so it isn't created before the identity can read the queue.
 
 ## Migration job
 

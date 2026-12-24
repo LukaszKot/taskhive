@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.DataProtection;
 
 using TaskHive.Api;
 using TaskHive.Habits.Infrastructure;
+using TaskHive.Messaging;
 using TaskHive.SharedKernel;
 using TaskHive.Spaces.Application.Commands;
 using TaskHive.Spaces.Contracts;
@@ -30,6 +31,7 @@ builder.Services.AddScoped<SpaceContext>();
 builder.Services.AddHabitsModule(builder.Configuration);
 builder.Services.AddSpacesModule(builder.Configuration);
 builder.Services.AddSync();
+builder.Services.AddMessaging(builder.Configuration);
 builder.Services.AddMediator((MediatorOptions options) =>
 {
     options.ServiceLifetime = ServiceLifetime.Scoped;

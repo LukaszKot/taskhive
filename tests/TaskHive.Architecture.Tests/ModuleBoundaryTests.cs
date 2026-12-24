@@ -10,6 +10,7 @@ public class ModuleBoundaryTests
 {
     private const string SharedKernel = "TaskHive.SharedKernel";
     private const string Sync = "TaskHive.Sync";
+    private const string Messaging = "TaskHive.Messaging";
     private static readonly string[] Layers = ["Domain", "ReadModels", "Application", "Infrastructure", "Contracts"];
 
     private static readonly string[] TaskHiveAssemblies = Directory
@@ -76,6 +77,10 @@ public class ModuleBoundaryTests
     [Fact]
     public void Sync_depends_on_no_module() =>
         AssertNoDependency(Sync, ModuleAssemblies);
+
+    [Fact]
+    public void Messaging_depends_on_no_module() =>
+        AssertNoDependency(Messaging, ModuleAssemblies);
 
     private static string ModuleOf(string assemblyName) => assemblyName.Split('.')[1];
 
