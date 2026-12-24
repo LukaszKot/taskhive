@@ -19,7 +19,7 @@ public sealed class ProjectPreferenceRules(IWorkDbContext db, ProjectTeams teams
         return preference => preference.UserProfileId == caller.MemberId && projects.Any(p => p.Id == preference.ProjectId);
     }
 
-    public async Task<Result> CheckAsync(SyncWrite<ProjectPreference> write, CancellationToken cancellationToken)
+    public async Task<Result> CanApplyAsync(SyncWrite<ProjectPreference> write, CancellationToken cancellationToken)
     {
         var preference = write.Entity;
         var projectId = write.IsNew ? write.ValueAfter(SyncFields.ProjectId, preference.ProjectId) : preference.ProjectId;
@@ -33,7 +33,7 @@ public sealed class ProjectPreferenceRules(IWorkDbContext db, ProjectTeams teams
             .OnSuccessIf(
                 !write.IsNew && write.HasChangesTo(SyncFields.ProjectId, SyncFields.UserProfileId),
                 () => Error.Validation("A preference's project and person can't change."))
-            .OnSuccessIfAsync(write.IsNew, () => CheckFirstAsync(projectId, person, cancellationToken));
+            .OnSuccessIfAsync(write.IsNew, () => MustBeFirstAsync(projectId, person, cancellationToken));
     }
 
     public Task AppliedAsync(SyncWrite<ProjectPreference> write, CancellationToken cancellationToken)
@@ -46,7 +46,7 @@ public sealed class ProjectPreferenceRules(IWorkDbContext db, ProjectTeams teams
         return Task.CompletedTask;
     }
 
-    private async Task<Result> CheckFirstAsync(ProjectId projectId, UserProfileId person, CancellationToken cancellationToken)
+    private async Task<Result> MustBeFirstAsync(ProjectId projectId, UserProfileId person, CancellationToken cancellationToken)
     {
         var preferences = await teams.PreferencesOfAsync(projectId, cancellationToken);
 

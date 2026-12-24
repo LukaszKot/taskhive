@@ -15,7 +15,7 @@ public sealed class ProjectRules(IWorkDbContext db, ProjectTeams teams) : ISyncR
 {
     public Expression<Func<Project, bool>> VisibleTo(SyncCaller caller) => db.VisibleTo(caller.MemberId);
 
-    public async Task<Result> CheckAsync(SyncWrite<Project> write, CancellationToken cancellationToken)
+    public async Task<Result> CanApplyAsync(SyncWrite<Project> write, CancellationToken cancellationToken)
     {
         var project = write.Entity;
         if (write.IsNew)
@@ -26,8 +26,8 @@ public sealed class ProjectRules(IWorkDbContext db, ProjectTeams teams) : ISyncR
         var team = await teams.FindVisibleAsync(project.Id, write.Caller.MemberId, cancellationToken);
 
         return team.OnSuccess(found => write.IsDelete
-            ? found.CheckDelete(write.Caller.MemberId)
-            : found.CheckEdit(
+            ? found.CanDelete(write.Caller.MemberId)
+            : found.CanEdit(
                 write.Caller.MemberId,
                 write.HasChangesTo(SyncFields.Name, SyncFields.Purpose, SyncFields.Colour),
                 write.ValueAfter<ProjectAccess?>(SyncFields.Access, null),

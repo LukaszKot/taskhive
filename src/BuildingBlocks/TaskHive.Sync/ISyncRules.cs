@@ -10,7 +10,7 @@ public interface ISyncRules<TEntity>
 {
     Expression<Func<TEntity, bool>> VisibleTo(SyncCaller caller);
 
-    Task<Result> CheckAsync(SyncWrite<TEntity> write, CancellationToken cancellationToken);
+    Task<Result> CanApplyAsync(SyncWrite<TEntity> write, CancellationToken cancellationToken);
 
     Task AppliedAsync(SyncWrite<TEntity> write, CancellationToken cancellationToken);
 }

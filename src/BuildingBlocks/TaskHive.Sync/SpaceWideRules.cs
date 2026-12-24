@@ -10,7 +10,7 @@ public sealed class SpaceWideRules<TEntity> : ISyncRules<TEntity>
 {
     public Expression<Func<TEntity, bool>> VisibleTo(SyncCaller caller) => _ => true;
 
-    public Task<Result> CheckAsync(SyncWrite<TEntity> write, CancellationToken cancellationToken) =>
+    public Task<Result> CanApplyAsync(SyncWrite<TEntity> write, CancellationToken cancellationToken) =>
         Task.FromResult(Result.Success());
 
     public Task AppliedAsync(SyncWrite<TEntity> write, CancellationToken cancellationToken) => Task.CompletedTask;

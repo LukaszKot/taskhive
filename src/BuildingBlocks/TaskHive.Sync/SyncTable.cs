@@ -78,9 +78,9 @@ internal sealed class SyncTable<TContext, TEntity, TId>(
             new(entity, Caller, now, stored is null, mutation.Delete is not null, fields);
 
         var write = WriteOf(changes);
-        var result = await rules.CheckAsync(write, cancellationToken);
+        var result = await rules.CanApplyAsync(write, cancellationToken);
         var mayRestamp = changes.Count == newer.Count
-            || (result.IsSuccess && (await rules.CheckAsync(WriteOf(newer), cancellationToken)).IsSuccess);
+            || (result.IsSuccess && (await rules.CanApplyAsync(WriteOf(newer), cancellationToken)).IsSuccess);
         var merged = mayRestamp || mutation.Fields is null
             ? mutation
             : mutation with { Fields = mutation.Fields.Where(field => changes.ContainsKey(field.Key)).ToDictionary() };

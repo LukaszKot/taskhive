@@ -71,12 +71,12 @@ A sync table can be registered with rules:
 public interface ISyncRules<TEntity> where TEntity : class, ISynced
 {
     Expression<Func<TEntity, bool>> VisibleTo(SyncCaller caller);
-    Task<Result> CheckAsync(SyncWrite<TEntity> write, CancellationToken cancellationToken);
+    Task<Result> CanApplyAsync(SyncWrite<TEntity> write, CancellationToken cancellationToken);
     Task AppliedAsync(SyncWrite<TEntity> write, CancellationToken cancellationToken);
 }
 ```
 
-- **`CheckAsync`** runs before a mutation is applied.
+- **`CanApplyAsync`** runs before a mutation is applied.
   - It returns a `Result`. The error's description goes back to the client as a rejection, and the client drops the mutation from its outbox.
   - Visibility comes first. A mutation on a row the caller can't see is rejected, whatever it carries. Every space member learns hidden rows' IDs from removals, so accepting a write that happens to match the stored values would let someone test guesses.
   - On a visible row, rules judge only the fields a mutation actually changes: a newer stamp and a different value. So a write that changes nothing, such as a replay, is allowed and push stays idempotent.
@@ -89,7 +89,7 @@ public interface ISyncRules<TEntity> where TEntity : class, ISynced
 
 ### Project permissions
 
-The rules live in a `ProjectTeam` in the Work domain: a project and its live members. Each `Check…` method returns a `Result` and changes nothing. `Depart` changes the team when someone leaves the space.
+The rules live in a `ProjectTeam` in the Work domain: a project and its live members. Its `Can…` methods only answer whether something is allowed and change nothing. `Depart` changes the team when someone leaves the space.
 
 | Action | Manager | Member | Guest | Space member not in the project |
 | --- | --- | --- | --- | --- |

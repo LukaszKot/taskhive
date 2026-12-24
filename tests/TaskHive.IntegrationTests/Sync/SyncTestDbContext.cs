@@ -110,7 +110,7 @@ public sealed class TestCardRules(SyncTestDbContext context) : ISyncRules<TestCa
     public Expression<Func<TestCard, bool>> VisibleTo(SyncCaller caller) =>
         card => card.Owner == caller.MemberId || card.Shared;
 
-    public Task<Result> CheckAsync(SyncWrite<TestCard> write, CancellationToken cancellationToken)
+    public Task<Result> CanApplyAsync(SyncWrite<TestCard> write, CancellationToken cancellationToken)
     {
         var owner = write.ValueAfter("owner", write.Entity.Owner);
         var allowed = owner == write.Caller.MemberId || !(write.IsDelete || write.HasChangesTo("title", "shared"));
