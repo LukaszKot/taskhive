@@ -31,14 +31,14 @@ public sealed class ProjectPreferenceRules(IWorkDbContext db, ProjectTeams teams
                 person != write.Caller.MemberId,
                 () => write.IsNew ? Error.Forbidden("You can set only your own preferences.") : ProjectTeam.NotFound)
             .OnSuccessIf(
-                !write.IsNew && write.Changes(SyncFields.ProjectId, SyncFields.UserProfileId),
+                !write.IsNew && write.HasChangesTo(SyncFields.ProjectId, SyncFields.UserProfileId),
                 () => Error.Validation("A preference's project and person can't change."))
             .OnSuccessIfAsync(write.IsNew, () => CheckFirstAsync(projectId, person, cancellationToken));
     }
 
     public Task AppliedAsync(SyncWrite<ProjectPreference> write, CancellationToken cancellationToken)
     {
-        if (!write.IsDelete && write.Changes(SyncFields.Favourite) && write.Entity.Favourite)
+        if (!write.IsDelete && write.HasChangesTo(SyncFields.Favourite) && write.Entity.Favourite)
         {
             write.Entity.FollowFavourite(write.StampOf(SyncFields.Favourite));
         }

@@ -20,7 +20,7 @@ public sealed class ProjectRules(IWorkDbContext db, ProjectTeams teams) : ISyncR
         var project = write.Entity;
         if (write.IsNew)
         {
-            return write.Changes(SyncFields.Name) ? Result.Success() : Error.Validation("A project needs a name.");
+            return write.HasChangesTo(SyncFields.Name) ? Result.Success() : Error.Validation("A project needs a name.");
         }
 
         var team = await teams.FindVisibleAsync(project.Id, write.Caller.MemberId, cancellationToken);
@@ -29,7 +29,7 @@ public sealed class ProjectRules(IWorkDbContext db, ProjectTeams teams) : ISyncR
             ? found.CheckDelete(write.Caller.MemberId)
             : found.CheckEdit(
                 write.Caller.MemberId,
-                write.Changes(SyncFields.Name, SyncFields.Purpose, SyncFields.Colour),
+                write.HasChangesTo(SyncFields.Name, SyncFields.Purpose, SyncFields.Colour),
                 write.ValueAfter<ProjectAccess?>(SyncFields.Access, null),
                 write.ValueAfter<ProjectState?>(SyncFields.State, null)));
     }
@@ -45,7 +45,7 @@ public sealed class ProjectRules(IWorkDbContext db, ProjectTeams teams) : ISyncR
         {
             await DeleteRowsOfAsync(write, cancellationToken);
         }
-        else if (write.Changes(SyncFields.Access))
+        else if (write.HasChangesTo(SyncFields.Access))
         {
             await teams.TouchAsync(project, cancellationToken);
         }

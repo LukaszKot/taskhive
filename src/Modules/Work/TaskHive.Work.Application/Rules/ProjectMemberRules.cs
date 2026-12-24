@@ -37,7 +37,7 @@ public sealed class ProjectMemberRules(IWorkDbContext db, ProjectTeams teams, IS
         {
             await teams.TouchAsync(team!.Project, cancellationToken);
         }
-        else if (write.Changes(SyncFields.Role))
+        else if (write.HasChangesTo(SyncFields.Role))
         {
             team!.Project.Touch();
         }
@@ -53,16 +53,16 @@ public sealed class ProjectMemberRules(IWorkDbContext db, ProjectTeams teams, IS
             .OnSuccessIf(write.IsNew, () => CheckAdd(write, team))
             .OnSuccessIf(write.IsDelete, () => team.CheckRemove(actor, member.UserProfileId))
             .OnSuccessIf(
-                isUpdate && write.Changes(SyncFields.ProjectId, SyncFields.UserProfileId),
+                isUpdate && write.HasChangesTo(SyncFields.ProjectId, SyncFields.UserProfileId),
                 () => Error.Validation("A project member's project and person can't change."))
             .OnSuccessIf(
-                isUpdate && write.Changes(SyncFields.Role),
+                isUpdate && write.HasChangesTo(SyncFields.Role),
                 () => team.CheckRoleChange(actor, member.UserProfileId, write.ValueAfter(SyncFields.Role, member.Role)));
     }
 
     private static Result CheckAdd(SyncWrite<ProjectMember> write, ProjectTeam team)
     {
-        var isComplete = write.Changes(SyncFields.UserProfileId) && write.Changes(SyncFields.Role);
+        var isComplete = write.HasChangesTo(SyncFields.UserProfileId) && write.HasChangesTo(SyncFields.Role);
 
         return Result.Success()
             .OnSuccessIf(!isComplete, () => Error.Validation("A project member needs a person and a role."))

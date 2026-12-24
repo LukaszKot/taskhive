@@ -21,7 +21,7 @@ public sealed class SyncWrite<TEntity>(
 
     public bool IsDelete => isDelete;
 
-    public bool Changes(params IEnumerable<string> fields) => fields.Any(changes.ContainsKey);
+    public bool HasChangesTo(params IEnumerable<string> fields) => fields.Any(changes.ContainsKey);
 
     public TValue ValueAfter<TValue>(string field, TValue current) =>
         changes.TryGetValue(field, out var change) ? (TValue)change.Value! : current;

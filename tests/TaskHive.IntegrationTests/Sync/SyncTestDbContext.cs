@@ -113,7 +113,7 @@ public sealed class TestCardRules(SyncTestDbContext context) : ISyncRules<TestCa
     public Task<Result> CheckAsync(SyncWrite<TestCard> write, CancellationToken cancellationToken)
     {
         var owner = write.ValueAfter("owner", write.Entity.Owner);
-        var allowed = owner == write.Caller.MemberId || !(write.IsDelete || write.Changes("title", "shared"));
+        var allowed = owner == write.Caller.MemberId || !(write.IsDelete || write.HasChangesTo("title", "shared"));
 
         return Task.FromResult(allowed ? Result.Success() : Error.Forbidden("Only the owner can change a card."));
     }
