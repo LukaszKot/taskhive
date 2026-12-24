@@ -1,7 +1,7 @@
 # ADR-0012: Projects: access and roles enforced by per-table sync rules, removals on pull, member departure through the outbox
 
 **Date**: 2026-12-20
-**Status**: proposed
+**Status**: accepted
 **Deciders**: Łukasz Kot (with Claude Code)
 **Jira**: PA-116
 
