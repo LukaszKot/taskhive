@@ -1,0 +1,24 @@
+namespace TaskHive.Work.Domain;
+
+public static class SyncFields
+{
+    public const string Name = "name";
+
+    public const string Purpose = "purpose";
+
+    public const string Colour = "colour";
+
+    public const string Access = "access";
+
+    public const string State = "state";
+
+    public const string ProjectId = "projectId";
+
+    public const string UserProfileId = "userProfileId";
+
+    public const string Role = "role";
+
+    public const string Favourite = "favourite";
+
+    public const string Following = "following";
+}

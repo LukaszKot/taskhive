@@ -1,0 +1,188 @@
+using TaskHive.SharedKernel.Results;
+using TaskHive.SharedKernel.ValueObjects;
+using TaskHive.Work.Domain.Aggregates;
+using TaskHive.Work.Domain.Entities;
+using TaskHive.Work.Domain.ValueObjects;
+
+namespace TaskHive.Work.UnitTests;
+
+public class ProjectTeamTests
+{
+    private const string Outsider = "Outsider";
+
+    private readonly UserProfileId _manager = NewPerson();
+
+    private readonly UserProfileId _member = NewPerson();
+
+    private readonly UserProfileId _guest = NewPerson();
+
+    private readonly UserProfileId _outsider = NewPerson();
+
+    [Theory]
+    [InlineData("Manager", "Limited", true)]
+    [InlineData("Member", "Limited", true)]
+    [InlineData("Guest", "Limited", true)]
+    [InlineData(Outsider, "Limited", false)]
+    [InlineData(Outsider, "Open", true)]
+    public void Seeing_a_project(string actor, string access, bool expected) =>
+        Assert.Equal(expected, Team(access).CanSee(Person(actor)));
+
+    [Theory]
+    [InlineData("Manager", null)]
+    [InlineData("Member", ErrorType.Forbidden)]
+    [InlineData("Guest", ErrorType.Forbidden)]
+    [InlineData(Outsider, ErrorType.Forbidden)]
+    public void Only_a_manager_changes_the_details_the_access_and_the_state(string actor, ErrorType? expected)
+    {
+        var team = Team("Open");
+
+        Assert.Equal(expected, team.Edit(Person(actor), true, ProjectAccess.Open, ProjectState.Active).Error?.Type);
+        Assert.Equal(expected, team.Edit(Person(actor), false, ProjectAccess.Limited, ProjectState.Active).Error?.Type);
+        Assert.Equal(expected, team.Edit(Person(actor), false, ProjectAccess.Open, ProjectState.Ended).Error?.Type);
+    }
+
+    [Theory]
+    [InlineData("Member")]
+    [InlineData("Guest")]
+    [InlineData(Outsider)]
+    public void An_edit_that_changes_nothing_is_allowed(string actor) =>
+        Assert.True(Team("Open").Edit(Person(actor), false, ProjectAccess.Open, ProjectState.Active).IsSuccess);
+
+    [Fact]
+    public void A_hidden_project_is_not_found_whatever_the_action()
+    {
+        var team = Team("Limited");
+
+        Assert.Equal(ProjectTeam.NotFound, team.Edit(_outsider, false, ProjectAccess.Limited, ProjectState.Active).Error);
+        Assert.Equal(ProjectTeam.NotFound, team.Edit(_outsider, true, ProjectAccess.Limited, ProjectState.Active).Error);
+        Assert.Equal(ProjectTeam.NotFound, team.Delete(_outsider).Error);
+        Assert.Equal(ProjectTeam.NotFound, team.Add(_outsider, _outsider, ProjectRole.Member).Error);
+        Assert.Equal(ProjectTeam.NotFound, team.ChangeRole(_outsider, _member, ProjectRole.Guest).Error);
+        Assert.Equal(ProjectTeam.NotFound, team.Remove(_outsider, _member).Error);
+    }
+
+    [Fact]
+    public void An_ended_project_rejects_edits_unless_they_come_with_the_restore()
+    {
+        var team = Team("Open", "Ended");
+
+        Assert.Equal(ErrorType.Conflict, team.Edit(_manager, true, ProjectAccess.Open, ProjectState.Ended).Error?.Type);
+        Assert.Equal(ErrorType.Conflict, team.Edit(_manager, false, ProjectAccess.Limited, ProjectState.Ended).Error?.Type);
+        Assert.True(team.Edit(_manager, false, ProjectAccess.Open, ProjectState.Active).IsSuccess);
+        Assert.True(team.Edit(_manager, true, ProjectAccess.Limited, ProjectState.Active).IsSuccess);
+        Assert.True(Team("Open").Edit(_manager, true, ProjectAccess.Open, ProjectState.Ended).IsSuccess);
+    }
+
+    [Fact]
+    public void A_project_becomes_private_only_when_the_manager_is_alone()
+    {
+        var alone = new ProjectTeam(ProjectWith("Open", "Active"), [MemberWith(_manager, ProjectRole.Manager)]);
+
+        Assert.Equal(ErrorType.Conflict, Team("Open").Edit(_manager, false, ProjectAccess.Private, ProjectState.Active).Error?.Type);
+        Assert.True(alone.Edit(_manager, false, ProjectAccess.Private, ProjectState.Active).IsSuccess);
+    }
+
+    [Theory]
+    [InlineData("Manager", "Ended", null)]
+    [InlineData("Manager", "Active", ErrorType.Conflict)]
+    [InlineData("Member", "Ended", ErrorType.Forbidden)]
+    [InlineData("Guest", "Ended", ErrorType.Forbidden)]
+    [InlineData(Outsider, "Ended", ErrorType.Forbidden)]
+    public void Deleting_needs_a_manager_and_an_ended_project(string actor, string state, ErrorType? expected) =>
+        Assert.Equal(expected, Team("Open", state).Delete(Person(actor)).Error?.Type);
+
+    [Theory]
+    [InlineData("Manager", null)]
+    [InlineData("Member", ErrorType.Forbidden)]
+    [InlineData("Guest", ErrorType.Forbidden)]
+    [InlineData(Outsider, ErrorType.Forbidden)]
+    public void Only_a_manager_adds_someone_else(string actor, ErrorType? expected)
+    {
+        foreach (var role in new[] { ProjectRole.Manager, ProjectRole.Member, ProjectRole.Guest })
+        {
+            Assert.Equal(expected, Team("Open").Add(Person(actor), NewPerson(), role).Error?.Type);
+        }
+    }
+
+    [Theory]
+    [InlineData("Open", "Active", "Member", null)]
+    [InlineData("Open", "Active", "Manager", ErrorType.Forbidden)]
+    [InlineData("Open", "Active", "Guest", ErrorType.Forbidden)]
+    [InlineData("Open", "Ended", "Member", ErrorType.Conflict)]
+    [InlineData("Limited", "Active", "Member", ErrorType.NotFound)]
+    public void Joining_is_for_open_active_projects_as_a_member(string access, string state, string role, ErrorType? expected) =>
+        Assert.Equal(expected, Team(access, state).Add(_outsider, _outsider, ProjectRole.Create(role).Value).Error?.Type);
+
+    [Fact]
+    public void Nobody_is_added_twice_to_an_ended_project_or_to_a_private_one()
+    {
+        var ofOne = new ProjectTeam(ProjectWith("Private", "Active"), [MemberWith(_manager, ProjectRole.Manager)]);
+
+        Assert.Equal(ErrorType.Conflict, Team("Limited").Add(_manager, _guest, ProjectRole.Member).Error?.Type);
+        Assert.Equal(ErrorType.Conflict, Team("Limited", "Ended").Add(_manager, _outsider, ProjectRole.Member).Error?.Type);
+        Assert.Equal(ErrorType.Conflict, ofOne.Add(_manager, _outsider, ProjectRole.Member).Error?.Type);
+    }
+
+    [Theory]
+    [InlineData("Manager", null)]
+    [InlineData("Member", ErrorType.Forbidden)]
+    [InlineData("Guest", ErrorType.Forbidden)]
+    [InlineData(Outsider, ErrorType.Forbidden)]
+    public void Only_a_manager_changes_roles_also_in_an_ended_project(string actor, ErrorType? expected)
+    {
+        Assert.Equal(expected, Team("Open").ChangeRole(Person(actor), _guest, ProjectRole.Member).Error?.Type);
+        Assert.Equal(expected, Team("Open", "Ended").ChangeRole(Person(actor), _guest, ProjectRole.Member).Error?.Type);
+    }
+
+    [Theory]
+    [InlineData("Manager", null)]
+    [InlineData("Member", ErrorType.Forbidden)]
+    [InlineData(Outsider, ErrorType.Forbidden)]
+    public void Only_a_manager_removes_someone_else(string actor, ErrorType? expected) =>
+        Assert.Equal(expected, Team("Open").Remove(Person(actor), _guest).Error?.Type);
+
+    [Theory]
+    [InlineData("Member", "Active")]
+    [InlineData("Guest", "Active")]
+    [InlineData("Member", "Ended")]
+    public void Anyone_but_the_last_manager_can_leave(string actor, string state) =>
+        Assert.True(Team("Limited", state).Remove(Person(actor), Person(actor)).IsSuccess);
+
+    [Fact]
+    public void The_last_manager_can_be_neither_demoted_nor_removed()
+    {
+        var team = Team("Open");
+        var second = MemberWith(NewPerson(), ProjectRole.Manager);
+        var withTwo = new ProjectTeam(team.Project, [.. team.Members, second]);
+
+        Assert.Equal(ErrorType.Conflict, team.ChangeRole(_manager, _manager, ProjectRole.Member).Error?.Type);
+        Assert.Equal(ErrorType.Conflict, team.Remove(_manager, _manager).Error?.Type);
+        Assert.True(withTwo.ChangeRole(_manager, _manager, ProjectRole.Member).IsSuccess);
+        Assert.True(withTwo.Remove(second.UserProfileId, _manager).IsSuccess);
+        Assert.True(withTwo.Remove(_manager, _manager).IsSuccess);
+    }
+
+    private static UserProfileId NewPerson() => new(Guid.NewGuid());
+
+    private static Project ProjectWith(string access, string state) => new(new ProjectId(Guid.NewGuid()))
+    {
+        Name = ProjectName.Create("Garden").Value,
+        Access = ProjectAccess.Create(access).Value,
+        State = ProjectState.Create(state).Value,
+    };
+
+    private static ProjectMember MemberWith(UserProfileId person, ProjectRole role) =>
+        new(new ProjectMemberId(Guid.NewGuid())) { UserProfileId = person, Role = role };
+
+    private ProjectTeam Team(string access, string state = "Active") => new(
+        ProjectWith(access, state),
+        [MemberWith(_manager, ProjectRole.Manager), MemberWith(_member, ProjectRole.Member), MemberWith(_guest, ProjectRole.Guest)]);
+
+    private UserProfileId Person(string actor) => actor switch
+    {
+        "Manager" => _manager,
+        "Member" => _member,
+        "Guest" => _guest,
+        _ => _outsider,
+    };
+}
