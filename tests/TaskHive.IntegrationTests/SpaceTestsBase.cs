@@ -87,5 +87,5 @@ public abstract class SpaceTestsBase(ApiFixture fixture)
 
     protected sealed record Me(IReadOnlyList<Space> Spaces);
 
-    protected sealed record Space(Guid Id, string Name, string Role, string? Emoji, string Colour);
+    protected sealed record Space(Guid Id, string Name, string Role, string? Emoji, string Colour, Guid MemberId);
 }

@@ -38,6 +38,7 @@ public class SyncEndpointTests(ApiFixture fixture) : IClassFixture<ApiFixture>
         var page = await response.Content.ReadFromJsonAsync<Page>(TestContext.Current.CancellationToken);
         Assert.Empty(page!.Changes);
         Assert.Empty(page.Tombstones);
+        Assert.Empty(page.Removals);
         Assert.False(page.HasMore);
         Assert.False(string.IsNullOrEmpty(page.Cursor));
     }
@@ -96,7 +97,7 @@ public class SyncEndpointTests(ApiFixture fixture) : IClassFixture<ApiFixture>
 
     private sealed record MySpace(Guid Id);
 
-    private sealed record Page(Dictionary<string, object> Changes, Dictionary<string, object> Tombstones, string Cursor, bool HasMore);
+    private sealed record Page(Dictionary<string, object> Changes, Dictionary<string, object> Tombstones, Dictionary<string, object> Removals, string Cursor, bool HasMore);
 
     private sealed record Push(IReadOnlyList<MutationResult> Results);
 

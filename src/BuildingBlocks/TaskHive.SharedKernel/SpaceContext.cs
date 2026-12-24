@@ -6,7 +6,9 @@ public sealed class SpaceContext
 {
     public SpaceId? SpaceId { get; private set; }
 
-    public void Enter(SpaceId spaceId)
+    public UserProfileId? MemberId { get; private set; }
+
+    public void Enter(SpaceId spaceId, UserProfileId? memberId = null)
     {
         if (SpaceId is { } current && current != spaceId)
         {
@@ -14,5 +16,6 @@ public sealed class SpaceContext
         }
 
         SpaceId = spaceId;
+        MemberId = memberId;
     }
 }

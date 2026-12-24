@@ -11,6 +11,7 @@ public sealed record PullChangesQuery(string? Cursor) : IQuery<Result<SyncPage>>
 public sealed record SyncPage(
     IReadOnlyDictionary<string, IReadOnlyList<SyncRow>> Changes,
     IReadOnlyDictionary<string, IReadOnlyList<Guid>> Tombstones,
+    IReadOnlyDictionary<string, IReadOnlyList<Guid>> Removals,
     string Cursor,
     bool HasMore);
 
@@ -49,6 +50,7 @@ public sealed class PullChangesHandler(IEnumerable<ISyncTable> tables, SyncOptio
             page.Where(change => change.IsDeleted)
                 .GroupBy(change => change.Table)
                 .ToDictionary(group => group.Key, group => (IReadOnlyList<Guid>)[.. group.Select(change => change.Row.Id)]),
+            new Dictionary<string, IReadOnlyList<Guid>>(),
             SyncCursor.Encode(page.Count > 0 ? page[^1].ChangeSeq : after),
             changes.Count > page.Count);
     }

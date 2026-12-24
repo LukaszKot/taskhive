@@ -46,6 +46,7 @@ public sealed class SyncDatabaseFixture : IAsyncLifetime
             .AddSync(options => options.PageSize = PageSize)
             .AddSyncTable<SyncTestDbContext, TestNote, TestNoteId>(TestNote.Sync)
             .AddSyncTable<SyncTestDbContext, TestTag, TestTagId>(TestTag.Sync)
+            .AddSyncTable<SyncTestDbContext, TestCard, TestCardId, TestCardRules>(TestCard.Sync)
             .BuildServiceProvider();
 
         await using var scope = Services.CreateAsyncScope();
@@ -58,10 +59,10 @@ public sealed class SyncDatabaseFixture : IAsyncLifetime
         await _sqlServer.DisposeAsync();
     }
 
-    public AsyncServiceScope ScopeFor(SpaceId spaceId)
+    public AsyncServiceScope ScopeFor(SpaceId spaceId, UserProfileId? memberId = null)
     {
         var scope = Services.CreateAsyncScope();
-        scope.ServiceProvider.GetRequiredService<SpaceContext>().Enter(spaceId);
+        scope.ServiceProvider.GetRequiredService<SpaceContext>().Enter(spaceId, memberId ?? new UserProfileId(Guid.NewGuid()));
 
         return scope;
     }

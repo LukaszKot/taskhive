@@ -8,8 +8,8 @@ namespace TaskHive.Spaces.Application.Queries;
 internal static class MySpaceMapping
 {
     public static MySpace ToContract(this MySpaceReadModel space) =>
-        new(space.Id.Value, space.Name.Value, space.Role.ToString(), space.Emoji?.Value, space.Colour.Value);
+        new(space.Id.Value, space.Name.Value, space.Role.ToString(), space.Emoji?.Value, space.Colour.Value, Guid.Empty);
 
     public static MySpace ToContract(this Space space, SpaceRole role) =>
-        new(space.Id.Value, space.Name.Value, role.ToString(), space.Emoji?.Value, space.Colour.Value);
+        new(space.Id.Value, space.Name.Value, role.ToString(), space.Emoji?.Value, space.Colour.Value, Guid.Empty);
 }

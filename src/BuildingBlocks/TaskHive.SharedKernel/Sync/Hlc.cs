@@ -5,6 +5,8 @@ namespace TaskHive.SharedKernel.Sync;
 
 public readonly partial record struct Hlc(long Milliseconds, int Counter, string Node) : IComparable<Hlc>
 {
+    public const string ServerNode = "server";
+
     public static bool operator <(Hlc left, Hlc right) => left.CompareTo(right) < 0;
 
     public static bool operator >(Hlc left, Hlc right) => left.CompareTo(right) > 0;
@@ -31,6 +33,8 @@ public readonly partial record struct Hlc(long Milliseconds, int Counter, string
 
     public static Hlc Parse(string value) =>
         TryParse(value, out var stamp) ? stamp : throw new FormatException($"'{value}' is not an HLC stamp.");
+
+    public static Hlc Server(DateTimeOffset now, Hlc? after) => new(now.ToUnixTimeMilliseconds(), 0, ServerNode);
 
     public Hlc Clamp(DateTimeOffset now, TimeSpan maxSkew) =>
         Milliseconds > (now + maxSkew).ToUnixTimeMilliseconds()

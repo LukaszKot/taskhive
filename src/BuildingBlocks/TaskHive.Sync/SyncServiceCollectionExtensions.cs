@@ -23,4 +23,13 @@ public static class SyncServiceCollectionExtensions
         where TId : struct =>
         services.AddScoped<ISyncTable>(provider =>
             new SyncTable<TContext, TEntity, TId>(provider.GetRequiredService<TContext>(), definition));
+
+    public static IServiceCollection AddSyncTable<TContext, TEntity, TId, TRules>(
+        this IServiceCollection services,
+        SyncTableDefinition<TEntity, TId> definition)
+        where TContext : DbContext
+        where TEntity : class, ISynced
+        where TId : struct
+        where TRules : class, ISyncRules<TEntity> =>
+        services.AddScoped<TRules>().AddSyncTable<TContext, TEntity, TId>(definition);
 }
