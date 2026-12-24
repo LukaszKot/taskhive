@@ -18,7 +18,7 @@ public static class ResultExtensions
         result.IsSuccess && condition ? next() : result;
 
     public static Task<Result> OnSuccessIfAsync(this Result result, bool condition, Func<Task<Result>> next) =>
-        Task.FromResult(result);
+        result.IsSuccess && condition ? next() : Task.FromResult(result);
 
     public static Result<TOut> OnSuccess<TOut>(this Result result, Func<TOut> map) =>
         result.IsSuccess ? map() : result.Error!;

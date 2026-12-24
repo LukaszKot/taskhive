@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 
+using TaskHive.SharedKernel.Results;
+using TaskHive.SharedKernel.ValueObjects;
 using TaskHive.Work.Domain.Aggregates;
 using TaskHive.Work.Domain.Entities;
 using TaskHive.Work.Domain.ValueObjects;
@@ -21,6 +23,9 @@ public sealed class ProjectTeams(IWorkDbContext db)
 
         return new ProjectTeam(project, [.. db.ProjectMembers.Local.Where(m => m.ProjectId == id && !m.IsDeleted)]);
     }
+
+    public async Task<Result<ProjectTeam>> FindVisibleAsync(ProjectId id, UserProfileId person, CancellationToken cancellationToken) =>
+        await FindAsync(id, cancellationToken) is { } team && team.CanSee(person) ? team : ProjectTeam.NotFound;
 
     public async Task<IReadOnlyList<ProjectPreference>> PreferencesOfAsync(ProjectId id, CancellationToken cancellationToken)
     {

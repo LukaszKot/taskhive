@@ -22,33 +22,12 @@ public sealed class ProjectMemberRules(IWorkDbContext db, ProjectTeams teams, IS
 
     public async Task<Result> CheckAsync(SyncWrite<ProjectMember> write, CancellationToken cancellationToken)
     {
-        var member = write.Entity;
-        var actor = write.Caller.MemberId;
-        var projectId = write.IsNew ? write.ValueAfter(SyncFields.ProjectId, member.ProjectId) : member.ProjectId;
-        var team = await teams.FindAsync(projectId, cancellationToken);
-        if (team is null || !team.CanSee(actor))
-        {
-            return ProjectTeam.NotFound;
-        }
+        var projectId = write.IsNew ? write.ValueAfter(SyncFields.ProjectId, write.Entity.ProjectId) : write.Entity.ProjectId;
+        var team = await teams.FindVisibleAsync(projectId, write.Caller.MemberId, cancellationToken);
 
-        if (write.IsNew)
-        {
-            return await CheckAddAsync(write, team, cancellationToken);
-        }
-
-        if (write.IsDelete)
-        {
-            return team.CheckRemove(actor, member.UserProfileId);
-        }
-
-        if (write.Changes(SyncFields.ProjectId, SyncFields.UserProfileId))
-        {
-            return Error.Validation("A project member's project and person can't change.");
-        }
-
-        return write.Changes(SyncFields.Role)
-            ? team.CheckRoleChange(actor, member.UserProfileId, write.ValueAfter(SyncFields.Role, member.Role))
-            : Result.Success();
+        return await team
+            .OnSuccess(found => CheckTeam(write, found))
+            .OnSuccessIfAsync(write.IsNew, () => CheckSpaceMemberAsync(write, cancellationToken));
     }
 
     public async Task AppliedAsync(SyncWrite<ProjectMember> write, CancellationToken cancellationToken)
@@ -64,22 +43,40 @@ public sealed class ProjectMemberRules(IWorkDbContext db, ProjectTeams teams, IS
         }
     }
 
-    private async Task<Result> CheckAddAsync(SyncWrite<ProjectMember> write, ProjectTeam team, CancellationToken cancellationToken)
+    private static Result CheckTeam(SyncWrite<ProjectMember> write, ProjectTeam team)
     {
-        if (!write.Changes(SyncFields.UserProfileId) || !write.Changes(SyncFields.Role))
-        {
-            return Error.Validation("A project member needs a person and a role.");
-        }
+        var actor = write.Caller.MemberId;
+        var member = write.Entity;
+        var isUpdate = !write.IsNew && !write.IsDelete;
 
-        var person = write.ValueAfter(SyncFields.UserProfileId, default(UserProfileId));
-        var result = team.CheckAdd(write.Caller.MemberId, person, write.ValueAfter<ProjectRole>(SyncFields.Role, null!));
-        if (!result.IsSuccess)
-        {
-            return result;
-        }
+        return Result.Success()
+            .OnSuccessIf(write.IsNew, () => CheckAdd(write, team))
+            .OnSuccessIf(write.IsDelete, () => team.CheckRemove(actor, member.UserProfileId))
+            .OnSuccessIf(
+                isUpdate && write.Changes(SyncFields.ProjectId, SyncFields.UserProfileId),
+                () => Error.Validation("A project member's project and person can't change."))
+            .OnSuccessIf(
+                isUpdate && write.Changes(SyncFields.Role),
+                () => team.CheckRoleChange(actor, member.UserProfileId, write.ValueAfter(SyncFields.Role, member.Role)));
+    }
 
-        return await spaceMembers.IsMemberAsync(write.Caller.SpaceId.Value, person.Value, cancellationToken)
+    private static Result CheckAdd(SyncWrite<ProjectMember> write, ProjectTeam team)
+    {
+        var isComplete = write.Changes(SyncFields.UserProfileId) && write.Changes(SyncFields.Role);
+
+        return Result.Success()
+            .OnSuccessIf(!isComplete, () => Error.Validation("A project member needs a person and a role."))
+            .OnSuccess(() => team.CheckAdd(
+                write.Caller.MemberId,
+                PersonOf(write),
+                write.ValueAfter<ProjectRole>(SyncFields.Role, null!)));
+    }
+
+    private static UserProfileId PersonOf(SyncWrite<ProjectMember> write) =>
+        write.ValueAfter(SyncFields.UserProfileId, write.Entity.UserProfileId);
+
+    private async Task<Result> CheckSpaceMemberAsync(SyncWrite<ProjectMember> write, CancellationToken cancellationToken) =>
+        await spaceMembers.IsMemberAsync(write.Caller.SpaceId.Value, PersonOf(write).Value, cancellationToken)
             ? Result.Success()
             : Error.Validation("Only members of the space can be added to a project.");
-    }
 }

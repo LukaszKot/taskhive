@@ -23,19 +23,15 @@ public sealed class ProjectRules(IWorkDbContext db, ProjectTeams teams) : ISyncR
             return write.Changes(SyncFields.Name) ? Result.Success() : Error.Validation("A project needs a name.");
         }
 
-        var team = await teams.FindAsync(project.Id, cancellationToken);
-        if (team is null)
-        {
-            return ProjectTeam.NotFound;
-        }
+        var team = await teams.FindVisibleAsync(project.Id, write.Caller.MemberId, cancellationToken);
 
-        return write.IsDelete
-            ? team.CheckDelete(write.Caller.MemberId)
-            : team.CheckEdit(
+        return team.OnSuccess(found => write.IsDelete
+            ? found.CheckDelete(write.Caller.MemberId)
+            : found.CheckEdit(
                 write.Caller.MemberId,
                 write.Changes(SyncFields.Name, SyncFields.Purpose, SyncFields.Colour),
                 write.ValueAfter<ProjectAccess?>(SyncFields.Access, null),
-                write.ValueAfter<ProjectState?>(SyncFields.State, null));
+                write.ValueAfter<ProjectState?>(SyncFields.State, null)));
     }
 
     public async Task AppliedAsync(SyncWrite<Project> write, CancellationToken cancellationToken)
