@@ -1,5 +1,3 @@
-using Mediator;
-
 using Microsoft.EntityFrameworkCore;
 
 using TaskHive.SharedKernel;
@@ -14,7 +12,7 @@ namespace TaskHive.Work.Application.Events;
 public sealed class MemberDepartureHandler(
     IWorkDbContext db,
     ProjectTeams teams,
-    ISender sender,
+    ISpaceMembersProvider spaceMembers,
     SpaceContext spaceContext,
     TimeProvider timeProvider)
     : IIntegrationEventHandler<MemberLeftSpace>, IIntegrationEventHandler<MemberRemovedFromSpace>
@@ -28,8 +26,8 @@ public sealed class MemberDepartureHandler(
     private async Task HandleAsync(Guid spaceId, Guid memberId, CancellationToken cancellationToken)
     {
         spaceContext.Enter(new SpaceId(spaceId));
-        var ownerId = await sender.Send(new GetSpaceOwnerQuery(spaceId), cancellationToken);
-        if (ownerId is null || await sender.Send(new IsSpaceMemberQuery(spaceId, memberId), cancellationToken))
+        var ownerId = await spaceMembers.FindOwnerIdAsync(spaceId, cancellationToken);
+        if (ownerId is null || await spaceMembers.IsMemberAsync(spaceId, memberId, cancellationToken))
         {
             return;
         }

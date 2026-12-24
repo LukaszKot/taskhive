@@ -1,7 +1,5 @@
 using System.Linq.Expressions;
 
-using Mediator;
-
 using TaskHive.SharedKernel.Results;
 using TaskHive.SharedKernel.ValueObjects;
 using TaskHive.Spaces.Contracts;
@@ -13,7 +11,7 @@ using TaskHive.Work.Domain.ValueObjects;
 
 namespace TaskHive.Work.Application.Rules;
 
-public sealed class ProjectMemberRules(IWorkDbContext db, ProjectTeams teams, ISender sender) : ISyncRules<ProjectMember>
+public sealed class ProjectMemberRules(IWorkDbContext db, ProjectTeams teams, ISpaceMembersProvider spaceMembers) : ISyncRules<ProjectMember>
 {
     public Expression<Func<ProjectMember, bool>> VisibleTo(SyncCaller caller)
     {
@@ -80,7 +78,7 @@ public sealed class ProjectMemberRules(IWorkDbContext db, ProjectTeams teams, IS
             return result;
         }
 
-        return await sender.Send(new IsSpaceMemberQuery(write.Caller.SpaceId.Value, person.Value), cancellationToken)
+        return await spaceMembers.IsMemberAsync(write.Caller.SpaceId.Value, person.Value, cancellationToken)
             ? Result.Success()
             : Error.Validation("Only members of the space can be added to a project.");
     }

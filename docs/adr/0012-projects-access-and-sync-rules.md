@@ -108,7 +108,7 @@ The rules live in a `ProjectTeam` in the Work domain: a project and its live mem
 Further rules:
 
 - **Space owner and admins:** they have **no override**. Only project roles count, so a private project is invisible even to the space owner.
-- **Adding people:** only space members can be added. Work asks Spaces through a new `IsSpaceMemberQuery` in Spaces.Contracts. Until sharing with another space exists, a Guest is a space member too.
+- **Adding people:** only space members can be added. Work asks Spaces through `ISpaceMembersProvider`, a read-only provider in Spaces.Contracts. Until sharing with another space exists, a Guest is a space member too.
 - **Private projects:**
   - Nobody can be added to one.
   - Switching a project to `Private` is rejected while it has other members. Members are never removed automatically.
@@ -152,7 +152,7 @@ There is **no transaction across modules**; ADR-0007 stands. This replaces ADR-0
 - **Spaces publishes** `MemberLeftSpace` and `MemberRemovedFromSpace` (space ID and user profile ID) through the outbox of PA-257. The outbox message is written in the same Spaces transaction as the membership change. `MemberLeftSpace` is the event ADR-0010 already plans; PA-116 adds whichever of the two isn't published yet. When the last member leaves, the space is deleted through `ISpaceDataEraser` instead, and no departure is handled.
 - **Work consumes** both events, through Spaces.Contracts:
   - It tombstones the person's project memberships and preferences. Their projects are kept.
-  - Where they were the last Manager, the space owner becomes Manager. If the owner is already in the project with another role, that row is promoted. This includes their private projects, which stay private to the new Manager. The owner is read from Spaces when the event is handled, so an owner who left has already been replaced by the one they named.
+  - Where they were the last Manager, the space owner becomes Manager. If the owner is already in the project with another role, that row is promoted. This includes their private projects, which stay private to the new Manager. The owner is read through `ISpaceMembersProvider` when the event is handled, not through a Mediator query, so an owner who left has already been replaced by the one they named.
   - Everything is server-stamped and touched, so other members pull the change.
   - Handling is idempotent: the inbox (ADR-0013) skips a duplicate, and a second run would find no live rows of that person.
   - It does nothing if the space is gone, or if the person is a member of the space again by the time the event is handled.
