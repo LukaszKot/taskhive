@@ -1,7 +1,7 @@
 # ADR-0014: Aggregates raise domain events, an event processor per aggregate publishes them
 
 **Date**: 2026-12-24
-**Status**: proposed
+**Status**: accepted
 **Deciders**: Łukasz Kot (with Claude Code)
 **Jira**: PA-116
 
