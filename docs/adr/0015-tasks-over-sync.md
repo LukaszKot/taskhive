@@ -1,7 +1,7 @@
 # ADR-0015: Tasks: written through sync, read-only fields, and a pull scoped to one project
 
 **Date**: 2026-12-25
-**Status**: proposed
+**Status**: accepted
 **Deciders**: Łukasz Kot (with Claude Code)
 **Jira**: PA-118
 
