@@ -24,4 +24,14 @@ public sealed class SpaceMembersProvider(ISpacesReadContext db) : ISpaceMembersP
 
         return db.Memberships.AnyAsync(m => m.SpaceId == id && m.UserProfileId == member, cancellationToken);
     }
+
+    public Task<bool> IsOwnerOrAdminAsync(Guid spaceId, Guid memberId, CancellationToken cancellationToken)
+    {
+        var id = new SpaceId(spaceId);
+        var member = new UserProfileId(memberId);
+
+        return db.Memberships.AnyAsync(
+            m => m.SpaceId == id && m.UserProfileId == member && (m.Role == SpaceRole.Owner || m.Role == SpaceRole.Admin),
+            cancellationToken);
+    }
 }

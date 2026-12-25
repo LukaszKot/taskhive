@@ -13,7 +13,14 @@ public sealed record TaskName
 
     public string Value { get; }
 
-    public static Result<TaskName> Create(string? value) => Error.Validation("Not implemented.");
+    public static Result<TaskName> Create(string? value)
+    {
+        var trimmed = value?.Trim() ?? string.Empty;
+
+        return trimmed.Length is 0 or > MaxLength
+            ? Error.Validation($"A task name must be 1 to {MaxLength} characters.")
+            : new TaskName(trimmed);
+    }
 
     public override string ToString() => Value;
 }

@@ -11,7 +11,8 @@ using TaskHive.Work.Domain.ValueObjects;
 
 namespace TaskHive.Work.Application.Rules;
 
-public sealed class ProjectMemberRules(IWorkDbContext db, ProjectTeams teams, ISpaceMembersProvider spaceMembers) : ISyncRules<ProjectMember>
+public sealed class ProjectMemberRules(IWorkDbContext db, ProjectTeams teams, TaskAssignments assignments, ISpaceMembersProvider spaceMembers)
+    : ISyncRules<ProjectMember>
 {
     public Expression<Func<ProjectMember, bool>> VisibleTo(SyncCaller caller)
     {
@@ -40,6 +41,17 @@ public sealed class ProjectMemberRules(IWorkDbContext db, ProjectTeams teams, IS
         else if (write.HasChangesTo(SyncFields.Role))
         {
             team!.Project.Touch();
+        }
+
+        var member = write.Entity;
+        if (write.IsDelete || (!write.IsNew && !team!.CanWorkOnTasks(member.UserProfileId)))
+        {
+            await assignments.PassOnAsync(
+                member.ProjectId,
+                member.UserProfileId,
+                team!.ManagerToTakeOver(write.Caller.MemberId),
+                write.Now,
+                cancellationToken);
         }
     }
 

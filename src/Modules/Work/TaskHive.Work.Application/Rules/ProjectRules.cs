@@ -64,5 +64,11 @@ public sealed class ProjectRules(IWorkDbContext db, ProjectTeams teams) : ISyncR
         {
             preference.MarkDeleted(write.Now);
         }
+
+        await db.Tasks.Where(t => t.ProjectId == id).LoadAsync(cancellationToken);
+        foreach (var task in db.Tasks.Local.Where(t => t.ProjectId == id && !t.IsDeleted))
+        {
+            task.MarkDeleted(write.Now);
+        }
     }
 }

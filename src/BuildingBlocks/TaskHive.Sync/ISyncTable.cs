@@ -10,6 +10,8 @@ public interface ISyncTable
 
     Task<IReadOnlyList<SyncChange>> ReadChangesAsync(ulong after, ulong before, int take, CancellationToken cancellationToken);
 
+    Task<IReadOnlyList<SyncChange>> ReadProjectAsync(Guid projectId, ulong after, ulong before, int take, CancellationToken cancellationToken);
+
     Task<Result> ApplyAsync(SyncMutation mutation, DateTimeOffset now, CancellationToken cancellationToken);
 }
 

@@ -37,20 +37,28 @@ internal sealed class SyncTable<TContext, TEntity, TId>(
         return BinaryPrimitives.ReadUInt64BigEndian(minActive);
     }
 
-    public async Task<IReadOnlyList<SyncChange>> ReadChangesAsync(ulong after, ulong before, int take, CancellationToken cancellationToken)
-    {
-        var rows = await context.Set<TEntity>()
-            .IgnoreQueryFilters([SpaceScopedDbContext.NotDeletedFilter])
-            .AsNoTracking()
-            .Where(entity => EF.Property<ulong>(entity, SpaceScopedDbContext.ChangeSeq) > after
-                && EF.Property<ulong>(entity, SpaceScopedDbContext.ChangeSeq) < before)
-            .OrderBy(entity => EF.Property<ulong>(entity, SpaceScopedDbContext.ChangeSeq))
-            .Take(take)
-            .Select(ToReadRow(rules.VisibleTo(Caller)))
-            .ToListAsync(cancellationToken);
+    public Task<IReadOnlyList<SyncChange>> ReadChangesAsync(ulong after, ulong before, int take, CancellationToken cancellationToken) =>
+        ReadAsync(
+            context.Set<TEntity>().IgnoreQueryFilters([SpaceScopedDbContext.NotDeletedFilter]),
+            after,
+            before,
+            take,
+            cancellationToken);
 
-        return [.. rows.Select(row => new SyncChange(Name, row.ChangeSeq, KindOf(row), ToRow(row.Entity)))];
-    }
+    public async Task<IReadOnlyList<SyncChange>> ReadProjectAsync(
+        Guid projectId,
+        ulong after,
+        ulong before,
+        int take,
+        CancellationToken cancellationToken) =>
+        definition.ProjectFilter is { } inProject
+            ? await ReadAsync(
+                context.Set<TEntity>().Where(inProject(projectId)).Where(rules.VisibleTo(Caller)),
+                after,
+                before,
+                take,
+                cancellationToken)
+            : [];
 
     public async Task<Result> ApplyAsync(SyncMutation mutation, DateTimeOffset now, CancellationToken cancellationToken)
     {
@@ -114,11 +122,35 @@ internal sealed class SyncTable<TContext, TEntity, TId>(
         return Expression.Lambda<Func<TEntity, ReadRow>>(body, entity);
     }
 
+    private async Task<IReadOnlyList<SyncChange>> ReadAsync(
+        IQueryable<TEntity> entities,
+        ulong after,
+        ulong before,
+        int take,
+        CancellationToken cancellationToken)
+    {
+        var rows = await entities
+            .AsNoTracking()
+            .Where(entity => EF.Property<ulong>(entity, SpaceScopedDbContext.ChangeSeq) > after
+                && EF.Property<ulong>(entity, SpaceScopedDbContext.ChangeSeq) < before)
+            .OrderBy(entity => EF.Property<ulong>(entity, SpaceScopedDbContext.ChangeSeq))
+            .Take(take)
+            .Select(ToReadRow(rules.VisibleTo(Caller)))
+            .ToListAsync(cancellationToken);
+
+        return [.. rows.Select(row => new SyncChange(Name, row.ChangeSeq, KindOf(row), ToRow(row.Entity)))];
+    }
+
     private Result<Dictionary<string, object?>> Parse(SyncMutation mutation)
     {
         var values = new Dictionary<string, object?>();
         foreach (var (name, change) in mutation.Fields ?? new Dictionary<string, SyncFieldChange>())
         {
+            if (definition.ReadOnlyFields.ContainsKey(name))
+            {
+                return Error.Validation($"Field '{name}' is read-only.");
+            }
+
             if (!definition.Fields.TryGetValue(name, out var field))
             {
                 return Error.Validation($"Table '{Name}' has no field '{name}'.");
@@ -180,7 +212,9 @@ internal sealed class SyncTable<TContext, TEntity, TId>(
 
     private SyncRow ToRow(TEntity entity) => new(
         definition.IdOf(entity),
-        definition.Fields.ToDictionary(field => field.Key, field => field.Value.Read(entity)),
+        definition.Fields.Select(field => KeyValuePair.Create(field.Key, field.Value.Read(entity)))
+            .Concat(definition.ReadOnlyFields.Select(field => KeyValuePair.Create(field.Key, field.Value(entity))))
+            .ToDictionary(),
         entity.FieldClocks.Fields.ToDictionary(field => field.Key, field => field.Value.ToString()));
 
     private sealed record ReadRow(TEntity Entity, ulong ChangeSeq, bool IsVisible);

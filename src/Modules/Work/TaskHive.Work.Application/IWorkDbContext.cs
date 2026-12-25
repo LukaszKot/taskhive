@@ -10,6 +10,8 @@ public interface IWorkDbContext : IUnitOfWork
 {
     DbSet<Project> Projects { get; }
 
+    DbSet<TaskItem> Tasks { get; }
+
     DbSet<ProjectMember> ProjectMembers { get; }
 
     DbSet<ProjectPreference> ProjectPreferences { get; }

@@ -12,6 +12,8 @@ public sealed record TaskState
 
     public static readonly TaskState Abandoned = new("Abandoned");
 
+    private static readonly TaskState[] All = [Active, Completed, Abandoned];
+
     private TaskState(string value)
     {
         Value = value;
@@ -19,7 +21,12 @@ public sealed record TaskState
 
     public string Value { get; }
 
-    public static Result<TaskState> Create(string? value) => Error.Validation("Not implemented.");
+    public static Result<TaskState> Create(string? value)
+    {
+        var match = All.SingleOrDefault(candidate => candidate.Value == value);
+
+        return match is null ? Error.Validation($"'{value}' is not a task status. Use Active, Completed or Abandoned.") : match;
+    }
 
     public override string ToString() => Value;
 }

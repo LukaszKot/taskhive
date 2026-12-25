@@ -10,6 +10,8 @@ public sealed class TaskItem(TaskId id) : SyncedEntity
 {
     public static readonly Error NotFound = Error.NotFound("The task was not found.");
 
+    private static readonly TimeSpan AuthorDeleteWindow = TimeSpan.FromMinutes(5);
+
     public TaskId Id { get; private set; } = id;
 
     public TaskName Name { get; set; } = null!;
@@ -32,15 +34,19 @@ public sealed class TaskItem(TaskId id) : SyncedEntity
 
     public void RecordCreation(UserProfileId author, DateTimeOffset now)
     {
+        CreatedBy = author;
+        CreatedAt = now;
     }
 
-    public bool WasJustCreatedBy(UserProfileId person, DateTimeOffset now) => false;
+    public bool WasJustCreatedBy(UserProfileId person, DateTimeOffset now) =>
+        person == CreatedBy && now - CreatedAt <= AuthorDeleteWindow;
 
-    public void RecordStatusChange(Hlc stamp)
-    {
-    }
+    public void RecordStatusChange(Hlc stamp) =>
+        ClosedAt = Status == TaskState.Active ? null : stamp.Time;
 
     public void PassTo(UserProfileId person, DateTimeOffset at)
     {
+        AssigneeId = person;
+        Stamp(SyncFields.AssigneeId, Hlc.Server(at, FieldClocks.Of(SyncFields.AssigneeId)));
     }
 }

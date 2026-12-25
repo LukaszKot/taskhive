@@ -27,9 +27,11 @@ public static class WorkModule
             .AddScoped<IOutboxStore, OutboxStore<WorkDbContext>>()
             .AddScoped<ISpaceDataEraser, WorkDataEraser>()
             .AddScoped<ProjectTeams>()
+            .AddScoped<TaskAssignments>()
             .AddSyncTable<WorkDbContext, Project, ProjectId, ProjectRules>(ProjectSyncTables.Projects)
             .AddSyncTable<WorkDbContext, ProjectMember, ProjectMemberId, ProjectMemberRules>(ProjectSyncTables.ProjectMembers)
             .AddSyncTable<WorkDbContext, ProjectPreference, ProjectPreferenceId, ProjectPreferenceRules>(ProjectSyncTables.ProjectPreferences)
+            .AddSyncTable<WorkDbContext, TaskItem, TaskId, TaskRules>(TaskSyncTables.Tasks)
             .AddIntegrationEventHandler<MemberLeftSpace, MemberDepartureHandler, WorkDbContext>()
             .AddIntegrationEventHandler<MemberRemovedFromSpace, MemberDepartureHandler, WorkDbContext>()
             .AddDbContext<WorkDbContext>(options => options.UseSqlServer(
