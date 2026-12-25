@@ -9,6 +9,8 @@ public readonly partial record struct Hlc(long Milliseconds, int Counter, string
 
     private const int MaxCounter = 99999;
 
+    public DateTimeOffset Time => DateTimeOffset.FromUnixTimeMilliseconds(Milliseconds);
+
     public static bool operator <(Hlc left, Hlc right) => left.CompareTo(right) < 0;
 
     public static bool operator >(Hlc left, Hlc right) => left.CompareTo(right) > 0;

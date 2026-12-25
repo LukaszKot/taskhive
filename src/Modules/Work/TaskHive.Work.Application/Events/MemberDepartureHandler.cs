@@ -11,6 +11,7 @@ namespace TaskHive.Work.Application.Events;
 public sealed class MemberDepartureHandler(
     IWorkDbContext db,
     ProjectTeams teams,
+    TaskAssignments assignments,
     ISpaceMembersProvider spaceMembers,
     SpaceContext spaceContext,
     TimeProvider timeProvider,
@@ -42,9 +43,10 @@ public sealed class MemberDepartureHandler(
         var person = new UserProfileId(memberId);
         var preferences = await db.ProjectPreferences.Where(p => p.UserProfileId == person).ToListAsync(cancellationToken);
         var memberships = await db.ProjectMembers.Where(m => m.UserProfileId == person).ToListAsync(cancellationToken);
-        if (preferences.Count == 0 && memberships.Count == 0)
+        var tasks = await assignments.ActiveTasksOfAsync(person, cancellationToken);
+        if (preferences.Count == 0 && memberships.Count == 0 && tasks.Count == 0)
         {
-            logger.LogInformation("Ignored the departure of member {MemberId}: they have nothing in the projects of space {SpaceId}.", memberId, spaceId);
+            logger.LogInformation("Ignored the departure of member {MemberId}: they have no projects or active tasks in space {SpaceId}.", memberId, spaceId);
             return;
         }
 
@@ -65,6 +67,12 @@ public sealed class MemberDepartureHandler(
             }
 
             await teams.TouchAsync(team.Project, cancellationToken);
+        }
+
+        foreach (var task in tasks)
+        {
+            var team = task.ProjectId is { } projectId ? await teams.FindAsync(projectId, cancellationToken) : null;
+            task.PassTo(team?.HeirOfTasks(owner) ?? owner, now);
         }
     }
 }

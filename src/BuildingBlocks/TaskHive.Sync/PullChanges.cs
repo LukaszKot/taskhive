@@ -6,7 +6,7 @@ using TaskHive.SharedKernel.Results;
 
 namespace TaskHive.Sync;
 
-public sealed record PullChangesQuery(string? Cursor) : IQuery<Result<SyncPage>>;
+public sealed record PullChangesQuery(string? Cursor, Guid? ProjectId = null) : IQuery<Result<SyncPage>>;
 
 public sealed record SyncPage(
     IReadOnlyDictionary<string, IReadOnlyList<SyncRow>> Changes,
@@ -37,7 +37,9 @@ public sealed class PullChangesHandler(IEnumerable<ISyncTable> tables, SyncOptio
             var before = await syncTables[0].MinActiveChangeSeqAsync(cancellationToken);
             foreach (var table in syncTables)
             {
-                changes.AddRange(await table.ReadChangesAsync(after, before, options.PageSize + 1, cancellationToken));
+                changes.AddRange(query.ProjectId is { } projectId
+                    ? await table.ReadProjectAsync(projectId, after, before, options.PageSize + 1, cancellationToken)
+                    : await table.ReadChangesAsync(after, before, options.PageSize + 1, cancellationToken));
             }
         }
 

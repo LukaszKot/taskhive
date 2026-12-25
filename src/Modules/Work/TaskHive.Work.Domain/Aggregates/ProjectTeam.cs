@@ -11,6 +11,8 @@ public sealed class ProjectTeam(Project project, IReadOnlyCollection<ProjectMemb
 
     private static readonly Error ManagersOnly = Error.Forbidden("Only a project manager can do this.");
 
+    private static readonly Error WorkersOnly = Error.Forbidden("Only a project manager or member can do this.");
+
     private static readonly Error Ended = Error.Conflict("The project has ended. Restore it first.");
 
     private static readonly Error LastManager = Error.Conflict("The project needs a manager. Hand it over first.");
@@ -140,6 +142,36 @@ public sealed class ProjectTeam(Project project, IReadOnlyCollection<ProjectMemb
 
         return newManager;
     }
+
+    public bool CanWorkOnTasks(UserProfileId person) =>
+        MemberOf(person)?.Role is { } role && role != ProjectRole.Guest;
+
+    public Result CanChangeTasks(UserProfileId actor)
+    {
+        if (!CanSee(actor))
+        {
+            return NotFound;
+        }
+
+        if (!CanWorkOnTasks(actor))
+        {
+            return WorkersOnly;
+        }
+
+        return project.State == ProjectState.Ended ? Ended : Result.Success();
+    }
+
+    public Result CanDeleteTask(UserProfileId actor, TaskItem task, bool isSpaceOwnerOrAdmin, DateTimeOffset now) =>
+        CanChangeTasks(actor).OnSuccessIf(
+            !IsManager(actor) && !isSpaceOwnerOrAdmin && !task.WasJustCreatedBy(actor, now),
+            () => Error.Forbidden("Only a project manager, a space admin or the author within 5 minutes can delete a task."));
+
+    public UserProfileId ManagerToTakeOver(UserProfileId preferred) => IsManager(preferred)
+        ? preferred
+        : _members.Where(m => m.Role == ProjectRole.Manager).MinBy(m => m.Id.Value)!.UserProfileId;
+
+    public UserProfileId HeirOfTasks(UserProfileId spaceOwner) =>
+        CanWorkOnTasks(spaceOwner) ? spaceOwner : ManagerToTakeOver(spaceOwner);
 
     private bool IsManager(UserProfileId person) => MemberOf(person)?.Role == ProjectRole.Manager;
 

@@ -19,6 +19,8 @@ public sealed class WorkDbContext(DbContextOptions<WorkDbContext> options, Space
 
     public DbSet<Project> Projects => Set<Project>();
 
+    public DbSet<TaskItem> Tasks => Set<TaskItem>();
+
     public DbSet<ProjectMember> ProjectMembers => Set<ProjectMember>();
 
     public DbSet<ProjectPreference> ProjectPreferences => Set<ProjectPreference>();
@@ -34,6 +36,9 @@ public sealed class WorkDbContext(DbContextOptions<WorkDbContext> options, Space
         configurationBuilder.Properties<ProjectAccess>().HaveConversion<ProjectAccessConverter>();
         configurationBuilder.Properties<ProjectState>().HaveConversion<ProjectStateConverter>();
         configurationBuilder.Properties<ProjectRole>().HaveConversion<ProjectRoleConverter>();
+        configurationBuilder.Properties<TaskId>().HaveConversion<TaskIdConverter>();
+        configurationBuilder.Properties<TaskName>().HaveConversion<TaskNameConverter>();
+        configurationBuilder.Properties<TaskState>().HaveConversion<TaskStateConverter>();
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -60,6 +65,18 @@ public sealed class WorkDbContext(DbContextOptions<WorkDbContext> options, Space
         {
             preference.HasOne<Project>().WithMany().HasForeignKey(p => p.ProjectId).OnDelete(DeleteBehavior.Restrict);
             preference.HasIndex(p => new { p.ProjectId, p.UserProfileId }).IsUnique().HasFilter(LiveRows);
+        });
+
+        modelBuilder.Entity<TaskItem>(task =>
+        {
+            task.HasOne<Project>().WithMany().HasForeignKey(t => t.ProjectId).OnDelete(DeleteBehavior.Restrict);
+            task.Property(t => t.Name).HasMaxLength(TaskName.MaxLength);
+            task.Property(t => t.Status).HasMaxLength(TaskState.MaxLength);
+            task.ComplexProperty(t => t.Due, due =>
+            {
+                due.Property(d => d.Date).HasColumnName("DueDate");
+                due.Property(d => d.Time).HasColumnName("DueTime").HasPrecision(0);
+            });
         });
 
         base.OnModelCreating(modelBuilder);

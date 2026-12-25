@@ -21,4 +21,18 @@ public static class SyncFields
     public const string Favourite = "favourite";
 
     public const string Following = "following";
+
+    public const string AssigneeId = "assigneeId";
+
+    public const string Due = "due";
+
+    public const string Starred = "starred";
+
+    public const string Status = "status";
+
+    public const string CreatedBy = "createdBy";
+
+    public const string CreatedAt = "createdAt";
+
+    public const string ClosedAt = "closedAt";
 }

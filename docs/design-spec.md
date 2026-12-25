@@ -1,6 +1,6 @@
 # TaskHive — Product & Design Specification
 
-**Date**: 2026-11-23 (exported 2026-12-20)
+**Date**: 2026-11-23 (exported 2026-12-25)
 **Status**: draft (living spec)
 **Owner**: Łukasz Kot (with Claude Code)
 **Jira**: PA-86 (epic), label `taskhive`
@@ -80,7 +80,7 @@ Incoming timing rules:
 - **Overdue state:** the date turns red with a flame icon.
 - **Recurrence:** needs a due date. Presets are daily, every 2 days, weekdays, weekly, every 2 weeks, monthly and yearly. Custom is every X days, weeks (with weekdays), months (with a day) or years. It ends never, on a date, or after X times. An edit applies to "Only this task" or "This and all following tasks". A red counter shows skipped occurrences. Reminders can be relative to the due date.
 - **Boomerang (new in TaskHive):** a switch on a single task that brings it back after the time it took until it was needed again. Completing the task starts a timer. The task stays completed and shows in a "Timers running" group at the top of its list, with the elapsed time and a Stop button. Pressing Stop records the time X since completion and creates a clone due at Stop time + X. The clone keeps the fields and pinned comments, its first comment links to the previous task, time spent is reset, and Boomerang stays on. A due time from 22:00 up to 6:00 moves to 6:00, the next morning. Turning Boomerang off or restoring the task while its timer runs discards the timer, and no clone is created. Boomerang and recurrence exclude each other, and abandoning a task starts no timer. Stop works offline, using the device's time and time zone.
-- **Lifecycle:** active → completed or abandoned. Both show under "Completed today" or "Abandoned today" until 3 am, then go to history. Abandoned tasks can be restored. Deleting is permanent. Only the owner, admins and project managers may delete, or the author within 5 minutes of creating the task.
+- **Lifecycle:** active → completed or abandoned. Both show under "Completed today" or "Abandoned today" until 3 am, then go to history. Abandoned tasks can be restored. Deleting is permanent. Only the owner, admins and project managers may delete, or the author within 5 minutes of creating the task. The space owner and admins can delete only in projects where they are a manager or member. A single task is deleted by its owner.
 - **Read state:** each user has a reviewed or unread flag per task. A blue dot marks new activity.
 - **Following:** a user follows a task automatically when assigned, mentioned, or when adding it to a project they don't follow.
 - **Multi-edit:** select several tasks (⌘/Ctrl-click, Shift-click). Then complete, abandon, star, mark unread, move, assign, tag, date, remind, set time, comment, rename, follow, or move to another space.
@@ -134,7 +134,7 @@ Habits sit next to tasks. A habit is created the same way as a task: inside a pr
 - **Fields:** name, purpose, colour (from the space palette, blue by default), access, time attributes.
 - **Sections:** add, reorder, collapse, clone, convert to a project, archive and restore. Each section has its own add-by-email address.
 - **Following and favourites:** following sends the project's new comments to Activity. Favourites sit above the projects list and are followed automatically. Unfollowing a favourite keeps it a favourite.
-- **Ending:** an ended project shows crossed out and can be restored. Until then nobody can join it or change its settings. Deleting requires ending it first and typing its name.
+- **Ending:** an ended project shows crossed out and can be restored. Until then nobody can join it, change its settings, or add or change its tasks. Deleting requires ending it first and typing its name.
 - **Clone and move:** a project can be cloned or moved to another space. Moving removes access for people outside the destination space.
 - **Stats:** active and completed counts, time progress, and "Pace" by day, week and month.
 - **Export:** CSV export and printing to PDF.
@@ -205,9 +205,9 @@ Collaboration runs at three levels: space, project and task. Delegation is a tas
 ### Delegation and membership
 
 - **Assignee:** one per task: the owner, a collaborator or an agent. A new task with no assignee belongs to the person who created it. Assigning puts the task in the assignee's Incoming. It also makes them a follower.
-- **Task Me:** creates a task straight in a colleague's Single tasks.
+- **Task Me:** creates a task straight in a colleague's Single tasks. Only the colleague sees it afterwards.
 - **Invitations:** by email or by a link code that the owner confirms. Only owners and admins can invite, and each invitation is for one space. Invitations expire after 14 days.
-- **Removing a member:** their active tasks are reassigned to the space owner. Their comments stay, marked with a grey dot. Their projects are kept. They lose their project roles, favourites and follows, and where they were a project's last manager, the space owner becomes its manager. The same applies when a member leaves.
+- **Removing a member:** their active tasks are reassigned to the space owner, or to the project's longest-standing manager where the space owner is not a manager or member of the project. Their comments stay, marked with a grey dot. Their projects are kept. They lose their project roles, favourites and follows, and where they were a project's last manager, the space owner becomes its manager. The same applies when a member leaves. Someone who only leaves a project, is removed from it or becomes a guest there passes their active tasks in it to the manager who made the change, otherwise to the longest-standing manager.
 - **Vacation mode:** a start and end date per space. It pauses that person's notifications and reminders, and is the same break as habit Off Mode, so their habits are marked Skipped and their streaks kept. Colleagues see the dates when they assign or mention the person.
 
 ### Notifications and Activity
@@ -341,6 +341,7 @@ Newest first. Each row is one change you asked for, with the sections it touched
 
 | Date | Decision | Sections affected |
 | --- | --- | --- |
+| 2026-12-25 | Task rules detailed. A departed member's active project tasks go to the space owner if they work in the project, otherwise to its longest-standing manager. Leaving a project or becoming a guest passes active tasks to a manager. Only the colleague sees a Task Me task. Tasks of an ended project are frozen until it is restored. Space owners and admins delete tasks only in projects where they are a manager or member. | Core features (Tasks, Projects), Collaboration |
 | 2026-12-20 | Project access detailed. Open projects are visible to every space member, who joins to work in them. Limited projects hold people a manager adds; private ones only the creator. Space owners and admins have no override. Ended projects can't be joined or edited until restored. Project colours use the space palette. Unfollowing a favourite keeps it. A member who leaves or is removed loses project roles, favourites and follows, and the space owner becomes manager where they were the last one. | Core features (Projects), Collaboration |
 | 2026-12-18 | The owner can hand ownership to another member and becomes an admin. An owner who leaves may name the next owner; otherwise the longest-standing admin, else the longest-standing member, becomes owner. | Collaboration |
 | 2026-12-15 | A space's avatar is an emoji and a colour. Members can leave a space, and it is deleted when its last member leaves. Only the owner deletes a space, after typing its name. A user who leaves, deletes or is removed from their last space gets a new empty space. | Domain model |
