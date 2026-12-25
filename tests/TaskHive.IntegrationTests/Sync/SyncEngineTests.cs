@@ -323,6 +323,48 @@ public class SyncEngineTests(SyncDatabaseFixture fixture) : IClassFixture<SyncDa
         Assert.Empty((await PullAllAsync(_space, owner)).Removals);
     }
 
+    [Fact]
+    public async Task A_read_only_field_is_pulled_without_a_clock_and_cannot_be_pushed()
+    {
+        var owner = new UserProfileId(Guid.NewGuid());
+        var card = Guid.NewGuid();
+        await PushAsAsync(owner, Card(card, owner, "mine"));
+
+        var push = await PushAsAsync(owner, CardEdit(card, "titleLength", 99, At0910));
+
+        var row = Assert.Single((await PullAllAsync(_space, owner)).Changes["cards"]);
+        Assert.Equal("Field 'titleLength' is read-only.", Assert.Single(push.Results).Reason);
+        Assert.Equal(4, row.Fields["titleLength"].GetInt32());
+        Assert.DoesNotContain("titleLength", row.Clocks.Keys);
+    }
+
+    [Fact]
+    public async Task A_project_pull_pages_through_its_visible_live_rows_only()
+    {
+        var owner = new UserProfileId(Guid.NewGuid());
+        var other = new UserProfileId(Guid.NewGuid());
+        var project = Guid.NewGuid();
+        var shared = Enumerable.Range(0, SyncDatabaseFixture.PageSize + 2).Select(_ => Guid.NewGuid()).ToList();
+        var hidden = Guid.NewGuid();
+        var elsewhere = Guid.NewGuid();
+        await PushAsAsync(owner, [.. shared.Select(id => Card(id, owner, "shared", true)), Card(hidden, owner, "hidden"), Card(elsewhere, owner, "elsewhere", true)]);
+        await PushAsAsync(owner, [.. shared.Append(hidden).Select(id => CardEdit(id, "project", project, At0905))]);
+        await PushAsAsync(owner, new SyncMutation(Guid.NewGuid(), "cards", shared[^1], null, At0910));
+
+        var first = await PullAsync(_space, null, other, project);
+        var second = await PullAsync(_space, first.Cursor, other, project);
+        var unknown = await PullAsync(_space, null, other, Guid.NewGuid());
+
+        Assert.True(first.HasMore);
+        Assert.False(second.HasMore);
+        Assert.Equal(["cards"], first.Changes.Keys);
+        Assert.Equal(
+            shared[..^1].Order(),
+            first.Changes["cards"].Concat(second.Changes["cards"]).Select(row => row.Id).Order());
+        Assert.All([first, second, unknown], page => Assert.True(page.Removals.Count == 0 && page.Tombstones.Count == 0));
+        Assert.Empty(unknown.Changes);
+    }
+
     private static SyncMutation Card(Guid id, UserProfileId owner, string title, bool shared = false) => new(
         Guid.NewGuid(),
         "cards",
@@ -373,12 +415,12 @@ public class SyncEngineTests(SyncDatabaseFixture fixture) : IClassFixture<SyncDa
 
     private Task<SyncPage> PullAsync(string? cursor) => PullAsync(_space, cursor);
 
-    private async Task<SyncPage> PullAsync(SpaceId spaceId, string? cursor, UserProfileId? member = null)
+    private async Task<SyncPage> PullAsync(SpaceId spaceId, string? cursor, UserProfileId? member = null, Guid? projectId = null)
     {
         await using var scope = fixture.ScopeFor(spaceId, member);
         var handler = ActivatorUtilities.CreateInstance<PullChangesHandler>(scope.ServiceProvider);
 
-        var result = await handler.Handle(new PullChangesQuery(cursor), TestContext.Current.CancellationToken);
+        var result = await handler.Handle(new PullChangesQuery(cursor, projectId), TestContext.Current.CancellationToken);
 
         return result.Value;
     }

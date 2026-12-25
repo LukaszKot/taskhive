@@ -41,9 +41,9 @@ public abstract class ProjectTestsBase(ApiFixture fixture) : SpaceTestsBase(fixt
         return result.Reason!;
     }
 
-    protected static async Task<Page> PullAsync(HttpClient client, Guid spaceId, string? cursor = null)
+    protected static async Task<Page> PullAsync(HttpClient client, Guid spaceId, string? cursor = null, Guid? projectId = null)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/v1/spaces/{spaceId}/sync/pull?cursor={cursor}");
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/v1/spaces/{spaceId}/sync/pull?cursor={cursor}&projectId={projectId}");
         request.Headers.Add("TaskHive-Sync-Protocol", "1");
         using var response = await client.SendAsync(request, Token);
         response.EnsureSuccessStatusCode();
@@ -79,6 +79,16 @@ public abstract class ProjectTestsBase(ApiFixture fixture) : SpaceTestsBase(fixt
         return id;
     }
 
+    protected async Task<Guid> CreateTaskAsync(HttpClient client, Guid spaceId, Guid? projectId = null, Guid? assigneeId = null)
+    {
+        var id = Guid.CreateVersion7();
+        await AcceptedAsync(client, spaceId, assigneeId is null
+            ? Edit("tasks", id, new { name = "Water", projectId })
+            : Edit("tasks", id, new { name = "Water", projectId, assigneeId }));
+
+        return id;
+    }
+
     protected async Task<Guid> AddMemberAsync(HttpClient manager, Guid spaceId, Guid projectId, Guid person, string role = "Member")
     {
         var id = Guid.CreateVersion7();
@@ -94,6 +104,8 @@ public abstract class ProjectTestsBase(ApiFixture fixture) : SpaceTestsBase(fixt
     protected sealed record Row(Guid Id, Dictionary<string, JsonElement> Fields, Dictionary<string, string> Clocks)
     {
         public string? Text(string field) => Fields[field].GetString();
+
+        public Guid Assignee => Fields["assigneeId"].GetGuid();
     }
 
     protected sealed record Page(
@@ -103,6 +115,8 @@ public abstract class ProjectTestsBase(ApiFixture fixture) : SpaceTestsBase(fixt
         string Cursor)
     {
         public List<Row> Rows(string table) => Changes.GetValueOrDefault(table, []);
+
+        public Row Task(Guid id) => Assert.Single(Rows("tasks"), task => task.Id == id);
 
         public List<Guid> Deleted(string table) => Tombstones.GetValueOrDefault(table, []);
 

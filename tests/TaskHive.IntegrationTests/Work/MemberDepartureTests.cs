@@ -62,11 +62,59 @@ public class MemberDepartureTests(ApiFixture fixture) : ProjectTestsBase(fixture
 
         Assert.EndsWith("MemberDepartureHandler has already handled it.", Assert.Single(redelivered));
         Assert.Equal(
-            $"Ignored the departure of member {removedId}: they have nothing in the projects of space {spaceId}.",
+            $"Ignored the departure of member {removedId}: they have no projects or active tasks in space {spaceId}.",
             Assert.Single(repeated));
         Assert.Equal(colleagueId, Assert.Single(handled.Rows("projectMembers")).Fields["userProfileId"].GetGuid());
         Assert.Equal(project, Assert.Single((await PullAsync(owner, spaceId)).Removed("projects")));
         Assert.Equal(handled.Cursor, (await PullAsync(colleague, spaceId, handled.Cursor)).Cursor);
+    }
+
+    [Fact]
+    public async Task Active_tasks_pass_to_the_space_owner_where_they_can_work_and_otherwise_to_a_manager()
+    {
+        var (owner, spaceId) = await OnboardedUserAsync();
+        var ownerId = Assert.Single(await SpacesOfAsync(owner)).MemberId;
+        var (leaver, leaverId) = await MemberOfAsync(spaceId, "Member");
+        var (colleague, colleagueId) = await MemberOfAsync(spaceId, "Member");
+        var shared = await CreateProjectAsync(owner, spaceId, "Limited");
+        await AddMemberAsync(owner, spaceId, shared, leaverId);
+        var foreign = await CreateProjectAsync(colleague, spaceId, "Limited");
+        await AddMemberAsync(colleague, spaceId, foreign, leaverId);
+        var own = await CreateProjectAsync(leaver, spaceId, "Private");
+        var inShared = await CreateTaskAsync(leaver, spaceId, shared);
+        var closed = await CreateTaskAsync(leaver, spaceId, shared);
+        await AcceptedAsync(leaver, spaceId, Edit("tasks", closed, new { status = "Completed" }));
+        var inForeign = await CreateTaskAsync(leaver, spaceId, foreign);
+        var inOwn = await CreateTaskAsync(leaver, spaceId, own);
+        var single = await CreateTaskAsync(leaver, spaceId);
+        var closedSingle = await CreateTaskAsync(leaver, spaceId);
+        await AcceptedAsync(leaver, spaceId, Edit("tasks", closedSingle, new { status = "Abandoned" }));
+        var start = await PullAsync(owner, spaceId);
+
+        (await leaver.DeleteAsync($"/api/v1/spaces/{spaceId}/members/me", Token)).EnsureSuccessStatusCode();
+        var logs = await DispatchAsync("MemberLeftSpace", spaceId);
+
+        Assert.Empty(logs);
+        var changed = await PullAsync(owner, spaceId, start.Cursor);
+        Assert.Equal(new[] { inShared, inOwn, single }.Order(), changed.Rows("tasks").Select(t => t.Id).Order());
+        Assert.All(changed.Rows("tasks"), task => Assert.Equal(ownerId, task.Assignee));
+        var page = await PullAsync(owner, spaceId);
+        Assert.Equal(leaverId, page.Task(closed).Assignee);
+        Assert.Contains(closedSingle, page.Removed("tasks"));
+        Assert.Equal(colleagueId, (await PullAsync(colleague, spaceId)).Task(inForeign).Assignee);
+    }
+
+    [Fact]
+    public async Task A_departed_person_with_only_single_tasks_passes_them_on()
+    {
+        var (owner, spaceId) = await OnboardedUserAsync();
+        var (leaver, _) = await MemberOfAsync(spaceId, "Member");
+        var single = await CreateTaskAsync(leaver, spaceId);
+
+        (await leaver.DeleteAsync($"/api/v1/spaces/{spaceId}/members/me", Token)).EnsureSuccessStatusCode();
+        await DispatchAsync("MemberLeftSpace", spaceId);
+
+        Assert.Equal(single, Assert.Single((await PullAsync(owner, spaceId)).Rows("tasks")).Id);
     }
 
     [Fact]

@@ -6,7 +6,7 @@ using TaskHive.SharedKernel.Results;
 
 namespace TaskHive.Sync;
 
-public sealed record PullChangesQuery(string? Cursor) : IQuery<Result<SyncPage>>;
+public sealed record PullChangesQuery(string? Cursor, Guid? ProjectId = null) : IQuery<Result<SyncPage>>;
 
 public sealed record SyncPage(
     IReadOnlyDictionary<string, IReadOnlyList<SyncRow>> Changes,

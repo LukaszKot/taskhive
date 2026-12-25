@@ -141,6 +141,16 @@ public sealed class ProjectTeam(Project project, IReadOnlyCollection<ProjectMemb
         return newManager;
     }
 
+    public bool CanWorkOnTasks(UserProfileId person) => false;
+
+    public Result CanChangeTasks(UserProfileId actor) => NotFound;
+
+    public Result CanDeleteTask(UserProfileId actor, TaskItem task, bool isSpaceOwnerOrAdmin, DateTimeOffset now) => NotFound;
+
+    public UserProfileId ManagerToTakeOver(UserProfileId preferred) => default;
+
+    public UserProfileId HeirOfTasks(UserProfileId spaceOwner) => default;
+
     private bool IsManager(UserProfileId person) => MemberOf(person)?.Role == ProjectRole.Manager;
 
     private bool IsLastManager(UserProfileId person) =>

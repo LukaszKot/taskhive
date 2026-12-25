@@ -94,7 +94,10 @@ public sealed class TestCard(TestCardId id) : TestSyncedEntity
         new SyncTableDefinition<TestCard, TestCardId>("cards", id => new TestCardId(id), card => card.Id.Value, id => new TestCard(id))
             .Field("title", card => card.Title, (card, value) => card.Title = value)
             .Field("owner", card => card.Owner, (card, value) => card.Owner = value)
-            .Field("shared", card => card.Shared, (card, value) => card.Shared = value);
+            .Field("shared", card => card.Shared, (card, value) => card.Shared = value)
+            .Field("project", card => card.Project, (card, value) => card.Project = value)
+            .ReadOnly("titleLength", card => card.Title.Length)
+            .InProject(project => card => card.Project == project);
 
     public TestCardId Id { get; private set; } = id;
 
@@ -103,6 +106,8 @@ public sealed class TestCard(TestCardId id) : TestSyncedEntity
     public UserProfileId Owner { get; set; }
 
     public bool Shared { get; set; }
+
+    public Guid? Project { get; set; }
 }
 
 public sealed class TestCardRules(SyncTestDbContext context) : ISyncRules<TestCard>

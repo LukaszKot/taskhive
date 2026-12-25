@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using System.Text.Json;
 
 using TaskHive.SharedKernel.Results;
@@ -37,6 +38,10 @@ public sealed class SyncTableDefinition<TEntity, TId>(
 
         return this;
     }
+
+    public SyncTableDefinition<TEntity, TId> ReadOnly<TValue>(string field, Func<TEntity, TValue> get) => this;
+
+    public SyncTableDefinition<TEntity, TId> InProject(Func<Guid, Expression<Func<TEntity, bool>>> inProject) => this;
 
     internal TId ToId(Guid id) => toId(id);
 
