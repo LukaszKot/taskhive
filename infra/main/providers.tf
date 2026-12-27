@@ -10,6 +10,10 @@ terraform {
       source  = "hashicorp/azuread"
       version = ">= 3.10.0, < 4.0.0"
     }
+    azapi = {
+      source  = "azure/azapi"
+      version = ">= 2.0.0, < 3.0.0"
+    }
     msgraph = {
       source  = "microsoft/msgraph"
       version = ">= 0.6.0, < 0.7.0"
@@ -25,8 +29,16 @@ terraform {
 
 # The subscription comes from ARM_SUBSCRIPTION_ID, set in CI.
 provider "azurerm" {
-  features {}
+  storage_use_azuread = true
+
+  features {
+    storage {
+      data_plane_available = false
+    }
+  }
 }
+
+provider "azapi" {}
 
 provider "azuread" {
   tenant_id = var.external_id_tenant_id

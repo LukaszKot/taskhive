@@ -55,3 +55,22 @@ output "service_bus_queue" {
   description = "The queue the API publishes background work to and consumes it from."
   value       = azurerm_servicebus_queue.background_work.name
 }
+
+output "key_vault_name" {
+  description = "The Key Vault that holds TaskHive's secrets and the Data Protection wrapping key."
+  value       = azurerm_key_vault.app.name
+}
+
+output "key_vault_uri" {
+  value = azurerm_key_vault.app.vault_uri
+}
+
+output "storage_account_name" {
+  description = "The storage account for attachments and the Data Protection key ring."
+  value       = azurerm_storage_account.app.name
+}
+
+output "signalr_hostname" {
+  description = "The SignalR Service's hostname."
+  value       = azurerm_signalr_service.app.hostname
+}
