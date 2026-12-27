@@ -25,6 +25,7 @@ Copy them from `platform`'s outputs (`terraform output -json apps` in `infra/boo
 | `TFSTATE_CONTAINER` | Variable | bootstrap `apps["taskhive"].tfstate_container_name` |
 | `SQL_DATABASE_NAME` | Variable | `infra/main` `taskhive_database_name` |
 | `EXTERNAL_ID_CI_CLIENT_ID` | Secret | None: `taskhive-github-actions-identity`'s client ID, see [External ID tenant](#external-id-tenant) |
+| `KEY_VAULT_SECRETS_OFFICER_OBJECT_ID` | Secret | None: your user's object ID in the workforce tenant, see [Key Vault](#key-vault) |
 | `EXTERNAL_ID_TENANT_ID` | Variable | `infra/main` `external_id_tenant_id` |
 | `EXTERNAL_ID_AUTHORITY` | Variable | `infra/main` `external_id_authority` |
 | `AUTH_WEB_CLIENT_ID` | Variable | This repo's `infra/main` `web_client_id`, after its first apply |
@@ -50,6 +51,10 @@ The state key is `main.tfstate`, set in the workflow.
 | `ios_client_id` | Client ID of `taskhive-ios`, for PA-155. |
 | `service_bus_namespace` | The Service Bus namespace's name, `sbns-taskhive`. |
 | `service_bus_queue` | The background-work queue's name, `background-work`. |
+| `key_vault_name` | The Key Vault's name. |
+| `key_vault_uri` | The Key Vault's URI. |
+| `storage_account_name` | The storage account's name. |
+| `signalr_hostname` | The SignalR Service's hostname. |
 
 `api_fqdn`, `web_default_hostname` and the External ID outputs are visible in the merge-to-main run's `Terraform apply` step log. Sensitive outputs aren't, because the logs are public. To read an identity's client ID, use the portal or:
 
@@ -94,13 +99,37 @@ For local sign-in, put the same values in `web/.env.local` as `VITE_AUTH_CLIENT_
 
 - External ingress on port 8080, HTTPS only.
 - It scales from 0 to 1 replicas on HTTP traffic or on messages in the Service Bus queue (see [Service Bus](#service-bus)).
-- `max_replicas` stays at 1 until PA-105 persists the ASP.NET Core Data Protection keys. Until then each replica has its own keys in memory, so a second replica couldn't read what the first one protected.
+- `max_replicas` is 1 because one replica is enough for current usage. Replicas would share the persisted Data Protection keys (see [Storage account](#storage-account)), so it can be raised when load needs it. With more than one, every replica sweeps the outbox and sends duplicates, which the inbox makes safe (ADR-0013).
 
 The app's `ConnectionStrings__TaskHive` points at TaskHive's database on platform's shared SQL server (platform ADR-0005). It uses `Authentication=Active Directory Managed Identity` with `id-taskhive-api`'s client ID, so there's no password. That identity can read and write data only.
 
 It validates access tokens from the External ID tenant (ADR-0006). `Authentication__Authority` and `Authentication__Audience` (`taskhive-api`'s client ID) are set from `identity.tf`, and `Cors__AllowedOrigins__0` allows the Static Web App's production origin.
 
 `ServiceBus__FullyQualifiedNamespace` and `ServiceBus__QueueName` point the API at the background-work queue. `AZURE_CLIENT_ID` is `id-taskhive-api`'s client ID, which the API's Service Bus client authenticates with (ADR-0013).
+
+`DataProtection__BlobUri` and `DataProtection__KeyIdentifier` tell the API where to persist its Data Protection key ring and which key wraps it. Without `DataProtection__BlobUri` the keys stay in memory, as in local runs, tests and the migration job. `SignalR__Endpoint` is the SignalR Service's address, for PA-110.
+
+## Key Vault
+
+`key_vault.tf` creates `kv-taskhive-<suffix>`. Names that must be globally unique end in the first 6 characters of a hash of the resource group's ID.
+
+- **RBAC only.** `id-taskhive-api` has Key Vault Secrets User on the vault, so it can read secrets but not change them.
+- **Secret values are set outside Terraform**, so they never reach its state. The user in `KEY_VAULT_SECRETS_OFFICER_OBJECT_ID` has Key Vault Secrets Officer for this. Get the ID with `az ad signed-in-user show --query id -o tsv`.
+- **The key `data-protection`** wraps the Data Protection key ring. The API has Key Vault Crypto Service Encryption User on this key only, which allows read, wrap and unwrap.
+- The key is an `azapi_resource`, because that creates it through Azure Resource Manager, where CI's Contributor role is enough. `azurerm_key_vault_key` would need CI to have a data-plane role on the vault. Azure Resource Manager can only create a key, not change one or add a version, so any later change to the key is made another way.
+- **Purge protection is on** and can't be turned off. Without the key, the key ring can't be read.
+
+## Storage account
+
+`storage.tf` creates `sttaskhive<suffix>` with two private containers: `attachments` (PA-126) and `data-protection`, which holds the key ring in `keys.xml`.
+
+- **No account keys.** Shared key authorization is off, so the only SAS links that work are user-delegation ones. For that, `id-taskhive-api` has Storage Blob Delegator on the account, and Storage Blob Data Contributor on each container.
+- The provider sets `storage_use_azuread` and turns off `data_plane_available`, because its default storage calls use an account key.
+- **Soft delete** keeps deleted blobs and containers for 30 days.
+
+## SignalR Service
+
+`signalr.tf` creates `sigr-taskhive-<suffix>` in West Europe, next to the app: Free tier, Serverless mode (ADR-0002). Access keys are off. `id-taskhive-api` has SignalR Service Owner, which Serverless negotiation and the REST API need.
 
 ## Service Bus
 

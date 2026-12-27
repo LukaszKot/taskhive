@@ -3,7 +3,6 @@ using System.Security.Claims;
 using Mediator;
 
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.AspNetCore.DataProtection;
 
 using TaskHive.Api;
 using TaskHive.Habits.Infrastructure;
@@ -21,8 +20,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Configuration["ConnectionStrings:TaskHive"] =
     SqlConnectionDefaults.WithMinimumConnectTimeout(builder.Configuration.GetConnectionString("TaskHive"));
 
-// Keys stay in memory until PA-105 persists them to Blob Storage.
-builder.Services.AddDataProtection().SetApplicationName("TaskHive");
+builder.Services.AddTaskHiveDataProtection(builder.Configuration);
 builder.Services.AddControllers();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<UniqueConstraintConflictHandler>();

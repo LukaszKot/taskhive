@@ -34,3 +34,9 @@ variable "external_id_ci_client_id" {
   type        = string
   sensitive   = true
 }
+
+variable "key_vault_secrets_officer_object_id" {
+  description = "Object ID of the user who sets Key Vault secret values by hand (infra/README.md). Set from the KEY_VAULT_SECRETS_OFFICER_OBJECT_ID GitHub Actions secret."
+  type        = string
+  sensitive   = true
+}

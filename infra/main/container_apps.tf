@@ -54,9 +54,6 @@ resource "azurerm_container_app" "api" {
 
   template {
     min_replicas = 0
-    # One replica until PA-105 persists the Data Protection keys: without a
-    # shared key ring, a second replica can't read the first one's cookies
-    # and tokens.
     max_replicas = 1
 
     http_scale_rule {
@@ -114,12 +111,30 @@ resource "azurerm_container_app" "api" {
         name  = "AZURE_CLIENT_ID"
         value = azurerm_user_assigned_identity.api.client_id
       }
+
+      env {
+        name  = "DataProtection__BlobUri"
+        value = "${azurerm_storage_account.app.primary_blob_endpoint}${azurerm_storage_container.data_protection.name}/keys.xml"
+      }
+
+      env {
+        name  = "DataProtection__KeyIdentifier"
+        value = "${azurerm_key_vault.app.vault_uri}keys/${azapi_resource.data_protection_key.name}"
+      }
+
+      env {
+        name  = "SignalR__Endpoint"
+        value = "https://${azurerm_signalr_service.app.hostname}"
+      }
     }
   }
 
   depends_on = [
     azurerm_role_assignment.api_service_bus_sender,
     azurerm_role_assignment.api_service_bus_receiver,
+    azurerm_role_assignment.api_data_protection_contributor,
+    azurerm_role_assignment.api_data_protection_key_user,
+    azurerm_role_assignment.api_signalr_owner,
   ]
 
   lifecycle {
