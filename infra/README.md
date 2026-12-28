@@ -33,6 +33,8 @@ Copy them from `platform`'s outputs (`terraform output -json apps` in `infra/boo
 
 The External ID values are Variables, not Secrets: the web app's JavaScript carries them anyway (ADR-0006).
 
+Terraform shortens long resource IDs in its `Still modifying...` lines and keeps only the first 23 characters of the subscription ID, which no longer match the Secret. The workflow therefore masks that prefix too. When you upgrade Terraform, check that it still cuts IDs at the same place.
+
 The state key is `main.tfstate`, set in the workflow.
 
 ## `infra/main` outputs

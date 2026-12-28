@@ -33,6 +33,7 @@ resource "azurerm_container_app" "api" {
   container_app_environment_id = var.container_apps_environment_id
   revision_mode                = "Single"
   workload_profile_name        = "Consumption"
+  tags                         = { app = "taskhive" }
 
   identity {
     type         = "UserAssigned"
