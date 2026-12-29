@@ -40,3 +40,9 @@ variable "key_vault_secrets_officer_object_id" {
   type        = string
   sensitive   = true
 }
+
+variable "azure_tenant_id" {
+  description = "The Entra tenant's ID, which the Key Vault authenticates against. Set from the AZURE_TENANT_ID GitHub Actions secret."
+  type        = string
+  sensitive   = true
+}
